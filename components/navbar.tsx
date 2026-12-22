@@ -19,8 +19,10 @@ import {
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
+import { UserAvatar } from "@/components/user-avatar"
+import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
-import { mockSession } from "@/lib/mock-session"
 
 const navLinks = [
   { href: "/", label: "Home" },
@@ -30,19 +32,10 @@ const navLinks = [
   { href: "/contact", label: "Contact" },
 ]
 
-function getDashboardHref(role: "user" | "seller" | "admin") {
-  if (role === "admin") return "/dashboard/admin"
-  if (role === "seller") return "/dashboard/seller"
-  return "/dashboard/user"
-}
-
-function getInitials(name: string) {
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("")
+function getProfileHref(role: "user" | "seller" | "admin") {
+  if (role === "admin") return "/dashboard/admin/profile"
+  if (role === "seller") return "/dashboard/seller/profile"
+  return "/dashboard/user/profile"
 }
 
 export function Navbar() {
@@ -53,8 +46,9 @@ export function Navbar() {
   const [search, setSearch] = React.useState("")
   const menuRef = React.useRef<HTMLDivElement>(null)
 
-  const session = mockSession
+  const { data: session, isPending } = authClient.useSession()
   const user = session?.user ?? null
+  const role = (user?.role ?? "user") as "user" | "seller" | "admin"
 
   React.useEffect(() => {
     function onPointerDown(event: MouseEvent) {
@@ -79,6 +73,13 @@ export function Navbar() {
     setMenuOpen(false)
   }
 
+  async function handleLogout() {
+    closeMenus()
+    await authClient.signOut()
+    router.replace("/")
+    router.refresh()
+  }
+
   function submitSearch(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const q = search.trim()
@@ -86,8 +87,9 @@ export function Navbar() {
     setMobileOpen(false)
   }
 
-  const showMyListings = user?.role === "seller" && user.sellerStatus === "approved"
-  const showMyOrders = user?.role === "user" || user?.role === "seller"
+  const sellerStatus = (user as { sellerStatus?: string | null } | null)?.sellerStatus
+  const showMyListings = role === "seller" && sellerStatus === "approved"
+  const showMyOrders = role === "user" || role === "seller"
 
   return (
     <header className="sticky top-0 z-50 border-b border-border/80 bg-background/92 backdrop-blur supports-[backdrop-filter]:bg-background/80">
@@ -135,7 +137,9 @@ export function Navbar() {
             />
           </form>
 
-          {!user ? (
+          {isPending ? (
+            <Skeleton className="h-9 w-28 rounded-lg" />
+          ) : !user ? (
             <div className="flex items-center gap-2">
               <Link
                 href="/login"
@@ -156,9 +160,7 @@ export function Navbar() {
                 aria-expanded={menuOpen}
                 className="inline-flex items-center gap-2 rounded-lg border border-border bg-background py-1.5 pr-2.5 pl-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span className="flex size-7 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-primary" aria-hidden="true">
-                  {getInitials(user.name)}
-                </span>
+                <UserAvatar name={user.name} image={user.image} className="size-7" />
                 <span className="max-w-28 truncate">{user.name.split(" ")[0]}</span>
                 <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", menuOpen && "rotate-180")} aria-hidden="true" />
               </button>
@@ -168,19 +170,19 @@ export function Navbar() {
                   <div className="border-b border-border px-3 py-2.5">
                     <p className="truncate text-sm font-medium text-foreground">{user.name}</p>
                     <p className="truncate text-xs text-muted-foreground">{user.email}</p>
-                    <p className="mt-1 inline-flex rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-primary capitalize">{user.role}</p>
+                    <p className="mt-1 inline-flex rounded-full bg-brand-soft px-2 py-0.5 text-[11px] font-medium text-primary capitalize">{role}</p>
                   </div>
                   <div className="py-1">
-                    <MenuLink href={getDashboardHref(user.role)} icon={<LayoutDashboard className="size-4" />}>Dashboard</MenuLink>
+                    <MenuLink href="/dashboard" icon={<LayoutDashboard className="size-4" />}>Dashboard</MenuLink>
                     {showMyListings && <MenuLink href="/dashboard/seller/listings" icon={<Package className="size-4" />}>My Listings</MenuLink>}
-                    {showMyOrders && <MenuLink href={user.role === "seller" ? "/dashboard/seller/purchases" : "/dashboard/user/orders"} icon={<ListOrdered className="size-4" />}>My Orders</MenuLink>}
-                    <MenuLink href={user.role === "admin" ? "/dashboard/admin/profile" : user.role === "seller" ? "/dashboard/seller/profile" : "/dashboard/user/profile"} icon={<Settings className="size-4" />}>Profile Settings</MenuLink>
+                    {showMyOrders && <MenuLink href={role === "seller" ? "/dashboard/seller/purchases" : "/dashboard/user/orders"} icon={<ListOrdered className="size-4" />}>My Orders</MenuLink>}
+                    <MenuLink href={getProfileHref(role)} icon={<Settings className="size-4" />}>Profile Settings</MenuLink>
                   </div>
                   <div className="border-t border-border pt-1">
                     <button
                       type="button"
                       role="menuitem"
-                      onClick={() => { setMenuOpen(false); router.push("/login") }}
+                      onClick={() => void handleLogout()}
                       className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <LogOut className="size-4 text-muted-foreground" aria-hidden="true" />
@@ -240,7 +242,9 @@ export function Navbar() {
             </nav>
 
             <div className="border-t border-border pt-4">
-              {!user ? (
+              {isPending ? (
+                <Skeleton className="h-10 w-full rounded-lg" />
+              ) : !user ? (
                 <div className="grid grid-cols-2 gap-2">
                   <Link href="/login" className="inline-flex h-10 items-center justify-center rounded-lg border border-border px-3 text-sm font-medium text-foreground hover:bg-muted">Login</Link>
                   <Link href="/register" className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90">Register</Link>
@@ -248,17 +252,17 @@ export function Navbar() {
               ) : (
                 <div className="space-y-1">
                   <div className="mb-3 flex items-center gap-3 px-1">
-                    <span className="flex size-9 items-center justify-center rounded-full bg-brand-soft text-sm font-semibold text-primary">{getInitials(user.name)}</span>
+                    <UserAvatar name={user.name} image={user.image} className="size-9" />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-foreground">{user.name}</p>
-                      <p className="truncate text-xs text-muted-foreground capitalize">{user.role}</p>
+                      <p className="truncate text-xs text-muted-foreground capitalize">{role}</p>
                     </div>
                   </div>
-                  <MobileMenuLink href={getDashboardHref(user.role)} icon={<LayoutDashboard className="size-4" />}>Dashboard</MobileMenuLink>
+                  <MobileMenuLink href="/dashboard" icon={<LayoutDashboard className="size-4" />}>Dashboard</MobileMenuLink>
                   {showMyListings && <MobileMenuLink href="/dashboard/seller/listings" icon={<Package className="size-4" />}>My Listings</MobileMenuLink>}
-                  {showMyOrders && <MobileMenuLink href={user.role === "seller" ? "/dashboard/seller/purchases" : "/dashboard/user/orders"} icon={<ShoppingBag className="size-4" />}>My Orders</MobileMenuLink>}
-                  <MobileMenuLink href={user.role === "admin" ? "/dashboard/admin/profile" : user.role === "seller" ? "/dashboard/seller/profile" : "/dashboard/user/profile"} icon={<UserRound className="size-4" />}>Profile Settings</MobileMenuLink>
-                  <button type="button" onClick={() => router.push("/login")} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted">
+                  {showMyOrders && <MobileMenuLink href={role === "seller" ? "/dashboard/seller/purchases" : "/dashboard/user/orders"} icon={<ShoppingBag className="size-4" />}>My Orders</MobileMenuLink>}
+                  <MobileMenuLink href={getProfileHref(role)} icon={<UserRound className="size-4" />}>Profile Settings</MobileMenuLink>
+                  <button type="button" onClick={() => void handleLogout()} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted">
                     <LogOut className="size-4 text-muted-foreground" aria-hidden="true" />
                     Logout
                   </button>
