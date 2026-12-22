@@ -1,11 +1,28 @@
 import { betterAuth } from "better-auth"
 import { mongodbAdapter } from "better-auth/adapters/mongodb"
+import { jwt } from "better-auth/plugins"
 
 import "./env"
 import { db, mongoClient } from "./mongo"
 
+const authUrl = process.env.BETTER_AUTH_URL?.trim() || "http://localhost:3000"
+
 export const auth = betterAuth({
   database: mongodbAdapter(db, { client: mongoClient }),
+  baseURL: authUrl,
+  plugins: [
+    jwt({
+      jwt: {
+        issuer: authUrl,
+        audience: authUrl,
+        definePayload: ({ user }) => ({
+          id: user.id,
+          email: user.email,
+          role: user.role,
+        }),
+      },
+    }),
+  ],
   user: {
     modelName: "users",
     fields: {

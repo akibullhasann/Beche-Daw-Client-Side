@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import * as React from "react"
 import {
   CreditCard,
@@ -57,6 +57,7 @@ type NavItem = {
   label: string
   icon: LucideIcon
   ready: boolean
+  href?: string
 }
 
 const NAV_BY_ROLE: Record<Role, NavItem[]> = {
@@ -77,7 +78,7 @@ const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   ],
   admin: [
     { label: "Overview", icon: LayoutDashboard, ready: true },
-    { label: "Manage Users", icon: Users, ready: false },
+    { label: "Manage Users", icon: Users, ready: true, href: "/dashboard/admin/users" },
     { label: "Manage Sellers", icon: Store, ready: false },
     { label: "Manage Listings", icon: Package, ready: false },
     { label: "Manage Categories", icon: Tag, ready: false },
@@ -95,6 +96,7 @@ function sellerStatusLabel(status?: string | null) {
 
 export default function DashboardPage() {
   const router = useRouter()
+  const pathname = usePathname()
   const { data: session, isPending } = authClient.useSession()
   const user = session?.user ?? null
   const role = (user?.role ?? "user") as Role
@@ -195,9 +197,10 @@ export default function DashboardPage() {
                 return (
                   <SidebarMenuItem key={item.label}>
                     <SidebarMenuButton
-                      isActive={item.ready}
+                      isActive={item.href ? pathname === item.href : item.ready && pathname === "/dashboard"}
                       disabled={!item.ready}
                       tooltip={item.label}
+                      render={item.href ? <Link href={item.href} /> : undefined}
                     >
                       <Icon aria-hidden="true" />
                       <span>{item.label}</span>
