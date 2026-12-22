@@ -20,7 +20,7 @@ import {
 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { mockSession, type AppSession } from "@/lib/mock-session"
+import { mockSession } from "@/lib/mock-session"
 
 const navLinks = [
   { href: "/", label: "Home" },
