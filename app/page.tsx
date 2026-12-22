@@ -123,7 +123,7 @@ export default function Page() {
                   <div className="rounded-xl border border-white/20 bg-white/92 px-4 py-3 shadow-sm backdrop-blur-sm">
                     <p className="text-[11px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">Featured find</p>
                     <p className="mt-1 text-sm font-semibold text-foreground">Solid wood study chair</p>
-                    <p className="mt-0.5 text-sm font-medium text-primary">Good condition · Dhaka</p>
+                    <p className="mt-0.5 text-sm font-medium text-primary">Good condition · London</p>
                   </div>
                   <div className="hidden rounded-full bg-white/92 px-3 py-1.5 text-xs font-semibold text-foreground shadow-sm backdrop-blur-sm sm:inline-flex">
                     <span className="mr-1.5 inline-block size-1.5 self-center rounded-full bg-primary" aria-hidden="true" />
