@@ -29,7 +29,7 @@ export default function Page() {
       <section className="relative isolate">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem] bg-[radial-gradient(ellipse_70%_60%_at_15%_10%,color-mix(in_oklab,var(--primary)_18%,transparent),transparent_70%),radial-gradient(ellipse_45%_45%_at_85%_15%,color-mix(in_oklab,#E67E45_16%,transparent),transparent_70%)]"
+          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem] bg-[radial-gradient(ellipse_70%_60%_at_15%_10%,color-mix(in_oklab,var(--primary)_14%,transparent),transparent_70%),radial-gradient(ellipse_45%_45%_at_85%_15%,color-mix(in_oklab,var(--chart-3)_14%,transparent),transparent_70%)]"
         />
         <div
           aria-hidden="true"
@@ -117,7 +117,7 @@ export default function Page() {
                   sizes="(max-width: 1024px) 100vw, 45vw"
                   className="object-cover"
                 />
-                <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-[#18211D]/35 via-transparent to-transparent" />
+                <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-foreground/30 via-transparent to-transparent" />
 
                 <div className="absolute right-4 bottom-4 left-4 flex items-end justify-between gap-3">
                   <div className="rounded-xl border border-white/20 bg-white/92 px-4 py-3 shadow-sm backdrop-blur-sm">
