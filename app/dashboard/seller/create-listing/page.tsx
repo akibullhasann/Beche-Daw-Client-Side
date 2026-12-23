@@ -1,0 +1,648 @@
+﻿"use client"
+
+import Link from "next/link"
+import * as React from "react"
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ImagePlus,
+  Images,
+  Info,
+  MapPin,
+  PoundSterling,
+  Store,
+  Tag,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react"
+
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Separator } from "@/components/ui/separator"
+import { Textarea } from "@/components/ui/textarea"
+import { UserAvatar } from "@/components/user-avatar"
+import { authClient } from "@/lib/auth-client"
+import { cn } from "@/lib/utils"
+
+type Role = "user" | "seller" | "admin"
+type Condition = "like-new" | "good" | "fair" | "used"
+
+type ListingForm = {
+  title: string
+  description: string
+  category: string
+  condition: Condition | ""
+  price: string
+  location: string
+  negotiable: boolean
+}
+
+type PreviewImage = {
+  id: string
+  url: string
+  name: string
+}
+
+const CATEGORIES = [
+  "Furniture",
+  "Electronics",
+  "Mobile Phones",
+  "Home Appliances",
+  "Books",
+  "Fashion",
+  "Sports & Outdoors",
+  "Vehicles",
+  "Other",
+]
+
+const CONDITIONS: { value: Condition; label: string; hint: string }[] = [
+  { value: "like-new", label: "Like new", hint: "Barely used, no visible marks" },
+  { value: "good", label: "Good", hint: "Minor signs of use, fully working" },
+  { value: "fair", label: "Fair", hint: "Visible wear, still usable" },
+  { value: "used", label: "Used", hint: "Well used, priced accordingly" },
+]
+
+const INITIAL_FORM: ListingForm = {
+  title: "",
+  description: "",
+  category: "",
+  condition: "",
+  price: "",
+  location: "",
+  negotiable: false,
+}
+
+function conditionLabel(value: Condition | "") {
+  return CONDITIONS.find((c) => c.value === value)?.label ?? "Condition"
+}
+
+function formatPrice(value: string) {
+  const num = Number(value)
+  if (!value || !Number.isFinite(num) || num <= 0) return "£0"
+  return `£${num.toLocaleString("en-GB", { maximumFractionDigits: 2 })}`
+}
+
+function FieldLabel({
+  htmlFor,
+  children,
+  required,
+  hint,
+}: {
+  htmlFor: string
+  children: React.ReactNode
+  required?: boolean
+  hint?: string
+}) {
+  return (
+    <div className="space-y-1">
+      <label htmlFor={htmlFor} className="text-sm font-medium text-foreground">
+        {children}
+        {required && <span className="ml-1 text-destructive">*</span>}
+      </label>
+      {hint && <p className="text-xs leading-5 text-muted-foreground">{hint}</p>}
+    </div>
+  )
+}
+
+export default function CreateListingPage() {
+  const { data: session, isPending } = authClient.useSession()
+  const user = session?.user ?? null
+  const role = (user?.role ?? "user") as Role
+  const sellerStatus = (user as { sellerStatus?: string | null } | null)?.sellerStatus
+
+  const [form, setForm] = React.useState<ListingForm>(INITIAL_FORM)
+  const [images, setImages] = React.useState<PreviewImage[]>([])
+  const [dragActive, setDragActive] = React.useState(false)
+  const [savedDemo, setSavedDemo] = React.useState(false)
+  const fileRef = React.useRef<HTMLInputElement>(null)
+
+  function update<K extends keyof ListingForm>(key: K, value: ListingForm[K]) {
+    setSavedDemo(false)
+    setForm((prev) => ({ ...prev, [key]: value }))
+  }
+
+  function addFiles(files: FileList | null) {
+    if (!files?.length) return
+    const next = Array.from(files)
+      .filter((file) => file.type.startsWith("image/"))
+      .slice(0, Math.max(0, 5 - images.length))
+      .map((file) => ({
+        id: `${file.name}-${file.size}-${Math.random().toString(36).slice(2)}`,
+        url: URL.createObjectURL(file),
+        name: file.name,
+      }))
+    if (next.length) {
+      setSavedDemo(false)
+      setImages((prev) => [...prev, ...next].slice(0, 5))
+    }
+  }
+
+  function removeImage(id: string) {
+    setImages((prev) => {
+      const found = prev.find((img) => img.id === id)
+      if (found) URL.revokeObjectURL(found.url)
+      return prev.filter((img) => img.id !== id)
+    })
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    // UI only: no API call. This confirms the layout/flow.
+    setSavedDemo(true)
+  }
+
+  const coverImage = images[0]?.url ?? null
+  const canCreate = role === "seller" && sellerStatus === "approved"
+
+  return (
+    <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <Button
+            variant="ghost"
+            size="sm"
+            render={<Link href="/dashboard" />}
+            nativeButton={false}
+            className="-ml-2"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Dashboard
+          </Button>
+          <div className="mt-2 flex items-center gap-3">
+            <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-primary">
+              <Store className="size-5" aria-hidden="true" />
+            </span>
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                Create a listing
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Add the details buyers need to trust and choose your item.
+              </p>
+            </div>
+          </div>
+        </div>
+        <Badge variant="secondary" className="mt-1">
+          UI preview only
+        </Badge>
+      </div>
+
+      {!isPending && user && !canCreate && (
+        <div className="mt-6 flex items-start gap-3 rounded-xl border border-chart-4/30 bg-chart-4/10 px-4 py-3.5 text-sm text-foreground">
+          <Info className="mt-0.5 size-4 shrink-0 text-chart-4" aria-hidden="true" />
+          <div>
+            <p className="font-medium">Listing creation is for approved sellers</p>
+            <p className="mt-1 text-muted-foreground">
+              {role !== "seller"
+                ? "This page shows the create-listing design. Switch to an approved seller account to use it for real."
+                : sellerStatus === "pending"
+                  ? "Your seller account is pending admin approval. You can review this form now, but publishing will be available after approval."
+                  : "Your seller account is not approved yet. Please contact support if you need help."}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {savedDemo && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mt-6 flex items-start gap-3 rounded-xl border border-primary/20 bg-brand-soft px-4 py-3.5 text-sm text-primary"
+        >
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <div>
+            <p className="font-medium">Listing preview ready</p>
+            <p className="mt-1 text-primary/80">
+              This is a UI-only demo. No listing was saved and no image was uploaded.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="mt-8 grid gap-8 xl:grid-cols-[minmax(0,1fr)_440px]">
+        <form className="space-y-6" onSubmit={handleSubmit}>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Listing details</CardTitle>
+              <CardDescription>
+                A clear title and honest description help buyers decide faster.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <div className="space-y-2">
+                <FieldLabel htmlFor="title" required hint="Keep it short and specific.">
+                  Title
+                </FieldLabel>
+                <Input
+                  id="title"
+                  placeholder="e.g. Solid wood study desk, good condition"
+                  value={form.title}
+                  onChange={(e) => update("title", e.target.value)}
+                  maxLength={80}
+                />
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>What are you selling?</span>
+                  <span>{form.title.length}/80</span>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <FieldLabel
+                  htmlFor="description"
+                  required
+                  hint="Mention condition, age, what’s included, and any flaws."
+                >
+                  Description
+                </FieldLabel>
+                <Textarea
+                  id="description"
+                  placeholder="Describe your item honestly. Buyers trust clear details."
+                  value={form.description}
+                  onChange={(e) => update("description", e.target.value)}
+                  maxLength={1200}
+                  className="min-h-36"
+                />
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>Honest details build trust.</span>
+                  <span>{form.description.length}/1200</span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Price &amp; category</CardTitle>
+              <CardDescription>
+                Help buyers find your listing in the right place.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <FieldLabel htmlFor="price" required hint="Set a fair price in GBP.">
+                    Price
+                  </FieldLabel>
+                  <div className="relative">
+                    <PoundSterling
+                      className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <Input
+                      id="price"
+                      type="number"
+                      min="0"
+                      step="1"
+                      placeholder="0"
+                      value={form.price}
+                      onChange={(e) => update("price", e.target.value)}
+                      className="pl-9"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <FieldLabel htmlFor="category" required>
+                    Category
+                  </FieldLabel>
+                  <div className="relative">
+                    <Tag
+                      className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <select
+                      id="category"
+                      value={form.category}
+                      onChange={(e) => update("category", e.target.value)}
+                      className="h-9 w-full rounded-lg border border-input bg-transparent py-1 pr-3 pl-9 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                    >
+                      <option value="">Select a category</option>
+                      {CATEGORIES.map((category) => (
+                        <option key={category} value={category}>
+                          {category}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <FieldLabel htmlFor="condition-like-new" required hint="Be honest — it builds buyer trust.">
+                  Condition
+                </FieldLabel>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {CONDITIONS.map((condition) => {
+                    const active = form.condition === condition.value
+                    return (
+                      <label
+                        key={condition.value}
+                        htmlFor={`condition-${condition.value}`}
+                        className={cn(
+                          "flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 transition-colors",
+                          active
+                            ? "border-primary bg-brand-soft"
+                            : "border-border bg-background hover:bg-muted/40"
+                        )}
+                      >
+                        <input
+                          id={`condition-${condition.value}`}
+                          type="radio"
+                          name="condition"
+                          value={condition.value}
+                          checked={active}
+                          onChange={() => update("condition", condition.value)}
+                          className="mt-1 size-4 accent-[var(--primary)]"
+                        />
+                        <span>
+                          <span className="block text-sm font-medium text-foreground">
+                            {condition.label}
+                          </span>
+                          <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
+                            {condition.hint}
+                          </span>
+                        </span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <label className="flex items-center gap-3 rounded-xl border border-border bg-muted/20 px-4 py-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={form.negotiable}
+                  onChange={(e) => update("negotiable", e.target.checked)}
+                  className="size-4 rounded accent-[var(--primary)]"
+                />
+                <span>
+                  <span className="font-medium text-foreground">Price is negotiable</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Buyers may message you with an offer.
+                  </span>
+                </span>
+              </label>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Location &amp; photos</CardTitle>
+              <CardDescription>
+                Local details and real photos help buyers feel confident.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <div className="space-y-2">
+                <FieldLabel htmlFor="location" required hint="Town or area, e.g. Manchester, UK.">
+                  Location
+                </FieldLabel>
+                <div className="relative">
+                  <MapPin
+                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    id="location"
+                    placeholder="e.g. Manchester, UK"
+                    value={form.location}
+                    onChange={(e) => update("location", e.target.value)}
+                    className="pl-9"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-end justify-between gap-3">
+                  <FieldLabel
+                    htmlFor="listing-photos"
+                    required
+                    hint="Add up to 5 photos. The first photo will be the cover image."
+                  >
+                    Photos
+                  </FieldLabel>
+                  <span className="text-xs text-muted-foreground">{images.length}/5</span>
+                </div>
+
+                <div
+                  className={cn(
+                    "rounded-xl border border-dashed px-5 py-8 text-center transition-colors",
+                    dragActive ? "border-primary bg-brand-soft" : "border-border bg-muted/20",
+                    images.length >= 5 && "opacity-70"
+                  )}
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setDragActive(true)
+                  }}
+                  onDragLeave={() => setDragActive(false)}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    setDragActive(false)
+                    addFiles(e.dataTransfer.files)
+                  }}
+                >
+                  <input
+                    ref={fileRef}
+                    id="listing-photos"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    className="sr-only"
+                    onChange={(e) => {
+                      addFiles(e.target.files)
+                      e.target.value = ""
+                    }}
+                  />
+                  <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-background text-primary shadow-sm">
+                    <ImagePlus className="size-5" aria-hidden="true" />
+                  </span>
+                  <p className="mt-4 text-sm font-medium text-foreground">
+                    Drag photos here, or click to choose
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    JPG, PNG or WebP. Clear, well-lit photos work best.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-4"
+                    disabled={images.length >= 5}
+                    onClick={() => fileRef.current?.click()}
+                  >
+                    <Upload className="size-4" aria-hidden="true" />
+                    Choose photos
+                  </Button>
+                </div>
+
+                {images.length > 0 ? (
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {images.map((image, index) => (
+                      <div
+                        key={image.id}
+                        className="group relative overflow-hidden rounded-xl border border-border bg-muted"
+                      >
+                        <img
+                          src={image.url}
+                          alt={image.name}
+                          className="aspect-[4/3] w-full object-cover"
+                        />
+                        <div className="absolute inset-x-0 top-0 flex items-center justify-between p-2">
+                          <span className="rounded-full bg-background/90 px-2 py-0.5 text-[10px] font-medium text-foreground shadow-sm">
+                            {index === 0 ? "Cover" : `Photo ${index + 1}`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => removeImage(image.id)}
+                            className="inline-flex size-7 items-center justify-center rounded-full bg-background/90 text-muted-foreground shadow-sm transition-colors hover:text-destructive"
+                            aria-label={`Remove ${image.name}`}
+                          >
+                            <X className="size-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3 rounded-xl border border-border bg-background px-4 py-3 text-sm text-muted-foreground">
+                    <Images className="size-4 shrink-0" aria-hidden="true" />
+                    <span>No photos added yet. Your cover photo will appear in the preview.</span>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          <div className="flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs leading-5 text-muted-foreground">
+              By publishing, you confirm this item follows Bechedaw&apos;s marketplace rules.
+            </p>
+            <div className="flex gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setForm(INITIAL_FORM)
+                  images.forEach((img) => URL.revokeObjectURL(img.url))
+                  setImages([])
+                  setSavedDemo(false)
+                }}
+              >
+                Clear
+              </Button>
+              <Button type="submit">Publish listing</Button>
+            </div>
+          </div>
+        </form>
+        <div className="space-y-6">
+          <Card className="overflow-hidden">
+            <CardHeader className="pb-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <CardTitle className="text-base">Live preview</CardTitle>
+                  <CardDescription>How buyers will see your listing.</CardDescription>
+                </div>
+                <Badge variant="outline">Buyer view</Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="overflow-hidden rounded-xl border border-border bg-muted">
+                {coverImage ? (
+                  <img
+                    src={coverImage}
+                    alt="Listing cover preview"
+                    className="aspect-[4/3] w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex aspect-[4/3] flex-col items-center justify-center gap-2 px-6 text-center text-muted-foreground">
+                    <ImagePlus className="size-8" aria-hidden="true" />
+                    <p className="text-sm font-medium text-foreground">Your cover photo will appear here</p>
+                    <p className="text-xs">Add a clear photo to make your listing stand out.</p>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex flex-wrap gap-2">
+                  <Badge variant="secondary">{conditionLabel(form.condition)}</Badge>
+                  {form.negotiable && <Badge variant="outline">Negotiable</Badge>}
+                  {form.category && <Badge variant="outline">{form.category}</Badge>}
+                </div>
+
+                <div>
+                  <p className="text-xl font-semibold tracking-tight text-foreground">
+                    {form.title.trim() || "Your listing title"}
+                  </p>
+                  <p className="mt-1 text-lg font-semibold text-primary">
+                    {formatPrice(form.price)}
+                  </p>
+                </div>
+
+                <p className="text-sm leading-6 text-muted-foreground">
+                  {form.description.trim() ||
+                    "Your description will appear here. Share the condition, what’s included, and anything a buyer should know."}
+                </p>
+
+                <Separator />
+
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <MapPin className="size-4" aria-hidden="true" />
+                    <span>{form.location.trim() || "Location"}</span>
+                  </div>
+                  <span className="text-muted-foreground">Just now</span>
+                </div>
+
+                <div className="flex items-center gap-3 rounded-xl bg-muted/40 p-3">
+                  <UserAvatar
+                    name={user?.name ?? "Seller name"}
+                    image={user?.image}
+                    className="size-9"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-foreground">
+                      {user?.name ?? "Your seller name"}
+                    </p>
+                    <p className="text-xs text-muted-foreground">Seller on Bechedaw</p>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Tips for a good listing</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm text-muted-foreground">
+              <div className="flex gap-3">
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                <p>Use real photos in good light. Show any marks or wear clearly.</p>
+              </div>
+              <div className="flex gap-3">
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                <p>Set a fair price by checking similar pre-owned items.</p>
+              </div>
+              <div className="flex gap-3">
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                <p>Write an honest description — it helps buyers trust you.</p>
+              </div>
+              <div className="flex gap-3">
+                <Trash2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <p>Remove personal info from photos before uploading.</p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </main>
+  )
+}

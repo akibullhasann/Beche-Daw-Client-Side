@@ -71,7 +71,7 @@ const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   seller: [
     { label: "Overview", icon: LayoutDashboard, ready: true },
     { label: "My Listings", icon: Package, ready: false },
-    { label: "Create Listing", icon: PlusCircle, ready: false },
+    { label: "Create Listing", icon: PlusCircle, ready: true, href: "/dashboard/seller/create-listing" },
     { label: "My Sales", icon: ShoppingBag, ready: false },
     { label: "My Purchases", icon: ListOrdered, ready: false },
     { label: "Profile", icon: UserRound, ready: false },
