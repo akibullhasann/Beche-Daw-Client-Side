@@ -103,7 +103,7 @@ export default function AdminUsersPage() {
     }
   }, [isAdmin])
 
-  async function handleSave(user: UserRow) {
+  async function handleSaveRole(user: UserRow) {
     const nextRole = selectedRoles[user.id] ?? user.role
     if (nextRole === user.role) return
 
@@ -120,15 +120,38 @@ export default function AdminUsersPage() {
       if (!response.ok || !payload.data) {
         throw new Error(payload.error ?? "Could not update role.")
       }
-      setUsers((prev) =>
-        prev.map((u) => (u.id === user.id ? payload.data! : u))
-      )
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? payload.data! : u)))
       setNotice(
         `${user.name}: role changed to ${nextRole}` +
           (nextRole === "seller" ? " (seller status: pending approval)" : "")
       )
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update role.")
+    } finally {
+      setSavingId(null)
+    }
+  }
+
+  async function handleSellerStatus(user: UserRow, sellerStatus: "approved" | "rejected") {
+    setSavingId(user.id)
+    setNotice(null)
+    setError(null)
+    try {
+      const response = await fetch(`/api/admin/users/${user.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sellerStatus }),
+      })
+      const payload: { data?: UserRow; error?: string } = await response.json()
+      if (!response.ok || !payload.data) {
+        throw new Error(payload.error ?? "Could not update seller status.")
+      }
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? payload.data! : u)))
+      setNotice(
+        `${user.name}: seller ${sellerStatus === "approved" ? "approved" : "rejected"}.`
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update seller status.")
     } finally {
       setSavingId(null)
     }
@@ -202,7 +225,7 @@ export default function AdminUsersPage() {
             Manage Users
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Change a user&apos;s role. Setting a seller marks them pending admin approval.
+            Change a user&apos;s role. New sellers stay pending until you approve them.
           </p>
         </div>
         <Button
@@ -313,15 +336,37 @@ export default function AdminUsersPage() {
                         </td>
                         <td className="px-4 py-3">
                           {user.role === "seller" ? (
-                            <Badge
-                              variant="outline"
-                              className={cn(
-                                user.sellerStatus === "approved" && "border-primary text-primary",
-                                user.sellerStatus === "rejected" && "border-destructive text-destructive"
+                            <div className="flex items-center gap-2">
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  user.sellerStatus === "approved" && "border-primary text-primary",
+                                  user.sellerStatus === "rejected" && "border-destructive text-destructive"
+                                )}
+                              >
+                                {user.sellerStatus ?? "pending"}
+                              </Badge>
+                              {user.sellerStatus !== "approved" && (
+                                <Button
+                                  size="xs"
+                                  variant="outline"
+                                  disabled={saving}
+                                  onClick={() => void handleSellerStatus(user, "approved")}
+                                >
+                                  Approve
+                                </Button>
                               )}
-                            >
-                              {user.sellerStatus ?? "pending"}
-                            </Badge>
+                              {user.sellerStatus !== "rejected" && (
+                                <Button
+                                  size="xs"
+                                  variant="ghost"
+                                  disabled={saving}
+                                  onClick={() => void handleSellerStatus(user, "rejected")}
+                                >
+                                  Reject
+                                </Button>
+                              )}
+                            </div>
                           ) : (
                             <span className="text-muted-foreground">—</span>
                           )}
@@ -349,7 +394,7 @@ export default function AdminUsersPage() {
                             <Button
                               size="sm"
                               disabled={!dirty || saving}
-                              onClick={() => void handleSave(user)}
+                              onClick={() => void handleSaveRole(user)}
                             >
                               {saving ? (
                                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />

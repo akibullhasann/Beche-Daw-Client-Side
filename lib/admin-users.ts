@@ -8,12 +8,15 @@ import { db } from "@/lib/mongo"
 export const ASSIGNABLE_ROLES = ["user", "seller", "admin"] as const
 export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number]
 
+export const SELLER_STATUSES = ["pending", "approved", "rejected"] as const
+export type SellerStatus = (typeof SELLER_STATUSES)[number]
+
 export type AdminUserSummary = {
   id: string
   name: string
   email: string
   role: AssignableRole
-  sellerStatus: "pending" | "approved" | "rejected" | null
+  sellerStatus: SellerStatus | null
   image?: string | null
   createdAt?: string | null
 }
@@ -82,10 +85,27 @@ export async function updateUserRole(
     {
       $set: {
         role,
+        // New sellers start pending; admin can approve/reject from the users page.
         sellerStatus: role === "seller" ? "pending" : null,
         updatedAt: new Date(),
       },
     },
+    { returnDocument: "after", projection: USER_PROJECTION }
+  )
+
+  return updated ? toSummary(updated) : null
+}
+
+export async function updateSellerStatus(
+  id: string,
+  sellerStatus: SellerStatus
+): Promise<AdminUserSummary | null> {
+  if (!ObjectId.isValid(id)) return null
+
+  // Only seller accounts have a sellerStatus.
+  const updated = await db.collection<UserDoc>("users").findOneAndUpdate(
+    { _id: new ObjectId(id), role: "seller" },
+    { $set: { sellerStatus, updatedAt: new Date() } },
     { returnDocument: "after", projection: USER_PROJECTION }
   )
 

@@ -1,8 +1,11 @@
 import {
   ASSIGNABLE_ROLES,
+  SELLER_STATUSES,
   getSessionUser,
+  updateSellerStatus,
   updateUserRole,
   type AssignableRole,
+  type SellerStatus,
 } from "@/lib/admin-users"
 
 export const runtime = "nodejs"
@@ -18,15 +21,45 @@ export async function PATCH(
   }
 
   const { id } = await ctx.params
-  let body: { role?: unknown }
+  let body: { role?: unknown; sellerStatus?: unknown }
   try {
     body = await request.json()
   } catch {
     return Response.json({ error: "Invalid request body." }, { status: 400 })
   }
 
-  const role = body.role
-  if (typeof role !== "string" || !ASSIGNABLE_ROLES.includes(role as AssignableRole)) {
+  // Admin can either change role OR approve/reject a seller.
+  const hasRole = typeof body.role === "string"
+  const hasSellerStatus = typeof body.sellerStatus === "string"
+  if (hasRole === hasSellerStatus) {
+    return Response.json(
+      { error: "Provide either role or sellerStatus." },
+      { status: 400 }
+    )
+  }
+
+  if (hasSellerStatus) {
+    const sellerStatus = body.sellerStatus
+    if (!SELLER_STATUSES.includes(sellerStatus as SellerStatus)) {
+      return Response.json({ error: "Invalid seller status." }, { status: 400 })
+    }
+    try {
+      const updated = await updateSellerStatus(id, sellerStatus as SellerStatus)
+      if (!updated) {
+        return Response.json({ error: "Seller not found." }, { status: 404 })
+      }
+      return Response.json({ data: updated })
+    } catch (error) {
+      console.error("Could not update seller status", error)
+      return Response.json(
+        { error: "Could not update seller status. Please try again." },
+        { status: 500 }
+      )
+    }
+  }
+
+  const role = body.role as string
+  if (!ASSIGNABLE_ROLES.includes(role as AssignableRole)) {
     return Response.json({ error: "Invalid role." }, { status: 400 })
   }
   if (id === user.id && role !== "admin") {
