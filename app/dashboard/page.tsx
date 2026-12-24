@@ -63,7 +63,7 @@ type NavItem = {
 const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   user: [
     { label: "Overview", icon: LayoutDashboard, ready: true },
-    { label: "My Orders", icon: ListOrdered, ready: false },
+    { label: "My Orders", icon: ListOrdered, ready: true, href: "/dashboard/user/orders" },
     { label: "My Reviews", icon: Star, ready: false },
     { label: "Become a Seller", icon: Store, ready: false },
     { label: "Profile", icon: UserRound, ready: false },
@@ -74,7 +74,7 @@ const NAV_BY_ROLE: Record<Role, NavItem[]> = {
     { label: "Create Listing", icon: PlusCircle, ready: true, href: "/dashboard/seller/create-listing" },
     { label: "My Sales", icon: ShoppingBag, ready: true, href: "/dashboard/seller/sales" },
     { label: "My Purchases", icon: ListOrdered, ready: true, href: "/dashboard/seller/purchases" },
-    { label: "Profile", icon: UserRound, ready: false },
+    { label: "Profile", icon: UserRound, ready: true, href: "/dashboard/seller/profile" },
   ],
   admin: [
     { label: "Overview", icon: LayoutDashboard, ready: true },
