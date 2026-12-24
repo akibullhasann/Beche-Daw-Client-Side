@@ -31,6 +31,7 @@ import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
 import { UserAvatar } from "@/components/user-avatar"
 import { authClient } from "@/lib/auth-client"
+import { CATEGORY_IDS } from "@/lib/categories"
 import { cn } from "@/lib/utils"
 
 type Role = "user" | "seller" | "admin"
@@ -64,20 +65,6 @@ const CATEGORIES = [
   "Vehicles",
   "Other",
 ]
-
-// Temporary until a real `categories` collection exists in MongoDB.
-// MongoDB stores categoryId as an ObjectId (24 hex characters).
-const CATEGORY_IDS: Record<string, string> = {
-  Furniture: "665000000000000000000001",
-  Electronics: "665000000000000000000002",
-  "Mobile Phones": "665000000000000000000003",
-  "Home Appliances": "665000000000000000000004",
-  Books: "665000000000000000000005",
-  Fashion: "665000000000000000000006",
-  "Sports & Outdoors": "665000000000000000000007",
-  Vehicles: "665000000000000000000008",
-  Other: "665000000000000000000009",
-}
 
 // MongoDB listing schema allows: new | like-new | used | refurbished.
 const CONDITION_MAP: Record<Condition, "like-new" | "used"> = {
