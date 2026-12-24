@@ -37,6 +37,9 @@ type UserRow = {
   sellerStatus: SellerStatus | null
   image?: string | null
   createdAt?: string | null
+  businessName?: string
+  businessDescription?: string
+  nidOrDocument?: string | null
 }
 
 type Filter = "all" | SellerStatus
@@ -164,7 +167,9 @@ export default function AdminSellersPage() {
     )
   }
 
-  const sellers = users.filter((u) => u.role === "seller")
+  const sellers = users.filter(
+    (u) => u.role === "seller" || (u.role === "user" && u.sellerStatus)
+  )
   const counts = {
     all: sellers.length,
     pending: sellers.filter((s) => (s.sellerStatus ?? "pending") === "pending").length,
@@ -306,6 +311,16 @@ export default function AdminSellersPage() {
                             <div className="min-w-0">
                               <p className="truncate font-medium text-foreground">{seller.name}</p>
                               <p className="truncate text-xs text-muted-foreground">{seller.email}</p>
+                              {seller.businessName && (
+                                <p className="mt-1 max-w-md text-xs break-words whitespace-pre-line text-muted-foreground">
+                                  <span className="font-medium text-foreground">{seller.businessName}</span>: {seller.businessDescription}
+                                </p>
+                              )}
+                              {seller.nidOrDocument && (
+                                <a href={seller.nidOrDocument} target="_blank" rel="noreferrer" className="text-xs font-medium text-primary underline">
+                                  View NID or document
+                                </a>
+                              )}
                             </div>
                           </div>
                         </td>

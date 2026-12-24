@@ -44,7 +44,11 @@ export async function PATCH(
       return Response.json({ error: "Invalid seller status." }, { status: 400 })
     }
     try {
-      const updated = await updateSellerStatus(id, sellerStatus as SellerStatus)
+      const updated = await updateSellerStatus(
+        id,
+        sellerStatus as SellerStatus,
+        user.id
+      )
       if (!updated) {
         return Response.json({ error: "Seller not found." }, { status: 404 })
       }

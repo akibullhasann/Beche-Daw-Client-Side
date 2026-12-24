@@ -19,6 +19,9 @@ export type AdminUserSummary = {
   sellerStatus: SellerStatus | null
   image?: string | null
   createdAt?: string | null
+  businessName?: string
+  businessDescription?: string
+  nidOrDocument?: string | null
 }
 
 type UserDoc = {
@@ -29,6 +32,9 @@ type UserDoc = {
   sellerStatus?: string | null
   profileImage?: string | null
   createdAt?: Date | string
+  businessName?: string
+  businessDescription?: string
+  nidOrDocument?: string | null
 }
 
 const USER_PROJECTION = {
@@ -38,6 +44,9 @@ const USER_PROJECTION = {
   sellerStatus: 1,
   profileImage: 1,
   createdAt: 1,
+  businessName: 1,
+  businessDescription: 1,
+  nidOrDocument: 1,
 } as const
 
 export async function getSessionUser() {
@@ -60,6 +69,9 @@ function toSummary(doc: UserDoc): AdminUserSummary {
         : null,
     image: doc.profileImage ?? null,
     createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
+    businessName: doc.businessName,
+    businessDescription: doc.businessDescription,
+    nidOrDocument: doc.nidOrDocument,
   }
 }
 
@@ -98,16 +110,43 @@ export async function updateUserRole(
 
 export async function updateSellerStatus(
   id: string,
-  sellerStatus: SellerStatus
+  sellerStatus: SellerStatus,
+  adminId: string
 ): Promise<AdminUserSummary | null> {
   if (!ObjectId.isValid(id)) return null
 
-  // Only seller accounts have a sellerStatus.
+  const now = new Date()
+
+  // Seller accounts, or buyers who applied. Approval turns a buyer into a seller.
   const updated = await db.collection<UserDoc>("users").findOneAndUpdate(
-    { _id: new ObjectId(id), role: "seller" },
-    { $set: { sellerStatus, updatedAt: new Date() } },
+    {
+      _id: new ObjectId(id),
+      $or: [{ role: "seller" }, { role: "user", sellerStatus: { $ne: null } }],
+    },
+    {
+      $set: {
+        sellerStatus,
+        updatedAt: now,
+        ...(sellerStatus === "approved" && { role: "seller" }),
+      },
+    },
     { returnDocument: "after", projection: USER_PROJECTION }
   )
+
+  // Record the decision on the newest application, if the user sent one.
+  if (updated) {
+    await db.collection("sellerApplications").findOneAndUpdate(
+      { userId: updated._id },
+      {
+        $set: {
+          status: sellerStatus,
+          reviewedBy: new ObjectId(adminId),
+          reviewedAt: now,
+        },
+      },
+      { sort: { createdAt: -1 } }
+    )
+  }
 
   return updated ? toSummary(updated) : null
 }

@@ -20,11 +20,15 @@ export function ProfilePhotoPicker({
   name,
   value,
   onChange,
+  onUploadingChange,
+  label = "Profile photo",
   disabled = false,
 }: {
   name: string
   value: string
   onChange: (url: string) => void
+  onUploadingChange?: (uploading: boolean) => void
+  label?: string
   disabled?: boolean
 }) {
   const inputRef = React.useRef<HTMLInputElement>(null)
@@ -69,6 +73,7 @@ export function ProfilePhotoPicker({
     previewRef.current = objectUrl
     setPreview(objectUrl)
     setUploading(true)
+    onUploadingChange?.(true)
 
     try {
       const { url } = await uploadImage(file)
@@ -83,6 +88,7 @@ export function ProfilePhotoPicker({
     } finally {
       clearPreview()
       setUploading(false)
+      onUploadingChange?.(false)
       input.value = ""
     }
   }
@@ -99,7 +105,7 @@ export function ProfilePhotoPicker({
   return (
     <div className="space-y-2.5">
       <span className="block text-sm font-medium text-foreground">
-        Profile photo
+        {label}
       </span>
       <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-background p-3.5">
         <UserAvatar

@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth"
 import { mongodbAdapter } from "better-auth/adapters/mongodb"
+import { APIError } from "better-auth/api"
 import { jwt } from "better-auth/plugins"
 
 import "./env"
@@ -61,6 +62,16 @@ export const auth = betterAuth({
               role,
               sellerStatus: role === "seller" ? "pending" : null,
             },
+          }
+        },
+      },
+      update: {
+        // Only admins change these, through the admin routes, never the user.
+        before: async (user) => {
+          if ("role" in user || "sellerStatus" in user) {
+            throw new APIError("FORBIDDEN", {
+              message: "You cannot change your role or seller status.",
+            })
           }
         },
       },
