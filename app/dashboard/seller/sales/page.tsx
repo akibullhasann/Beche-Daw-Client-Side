@@ -10,9 +10,9 @@ import {
   CircleAlert,
   Clock3,
   CreditCard,
-  Info,
   Package,
   PackageCheck,
+  RefreshCw,
   Search,
   ShieldCheck,
   ShoppingBag,
@@ -47,8 +47,20 @@ type OrderStatus =
   | "refunded"
 type PaymentStatus = "pending" | "paid" | "failed" | "refunded"
 
-type DemoSale = {
+type ApiSale = {
+  _id: string
+  listingTitle?: string
+  buyerName?: string
+  buyerLocation?: string
+  amount: number
+  orderStatus?: string
+  paymentStatus?: string
+  createdAt?: string
+}
+
+type Sale = {
   id: string
+  orderNumber: string
   listingTitle: string
   buyerName: string
   buyerLocation: string
@@ -59,75 +71,46 @@ type DemoSale = {
   placedOrder: number
 }
 
-// Sample data only — orders API is not connected yet.
-const DEMO_SALES: DemoSale[] = [
-  {
-    id: "BD-10482",
-    listingTitle: "Solid oak study desk with drawers",
-    buyerName: "Emily Carter",
-    buyerLocation: "Leeds, UK",
-    amount: 145,
-    orderStatus: "confirmed",
-    paymentStatus: "paid",
-    placedAt: "23 Dec 2026",
-    placedOrder: 6,
-  },
-  {
-    id: "BD-10479",
-    listingTitle: "Ergonomic office chair, charcoal",
-    buyerName: "Daniel Brooks",
-    buyerLocation: "Manchester, UK",
-    amount: 85,
-    orderStatus: "shipped",
-    paymentStatus: "paid",
-    placedAt: "21 Dec 2026",
-    placedOrder: 5,
-  },
-  {
-    id: "BD-10474",
-    listingTitle: "Vintage road bike, recently serviced",
-    buyerName: "Sophie Patel",
-    buyerLocation: "Bristol, UK",
-    amount: 210,
-    orderStatus: "delivered",
-    paymentStatus: "paid",
-    placedAt: "17 Dec 2026",
-    placedOrder: 4,
-  },
-  {
-    id: "BD-10470",
-    listingTitle: "iPhone 13 128GB — unlocked, boxed",
-    buyerName: "Oliver Hughes",
-    buyerLocation: "London, UK",
-    amount: 320,
-    orderStatus: "pending",
-    paymentStatus: "pending",
-    placedAt: "22 Dec 2026",
-    placedOrder: 7,
-  },
-  {
-    id: "BD-10461",
-    listingTitle: "Bundle of 12 paperback novels",
-    buyerName: "Aisha Rahman",
-    buyerLocation: "Sheffield, UK",
-    amount: 24,
-    orderStatus: "refunded",
-    paymentStatus: "refunded",
-    placedAt: "12 Dec 2026",
-    placedOrder: 2,
-  },
-  {
-    id: "BD-10458",
-    listingTitle: "Mirrorless camera + 35mm lens",
-    buyerName: "James Wilson",
-    buyerLocation: "Liverpool, UK",
-    amount: 480,
-    orderStatus: "cancelled",
-    paymentStatus: "failed",
-    placedAt: "10 Dec 2026",
-    placedOrder: 1,
-  },
+const ORDER_STATUSES: OrderStatus[] = [
+  "pending",
+  "confirmed",
+  "shipped",
+  "delivered",
+  "cancelled",
+  "refunded",
 ]
+const PAYMENT_STATUSES: PaymentStatus[] = ["pending", "paid", "failed", "refunded"]
+
+function formatDate(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return "—"
+  return date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  })
+}
+
+// Maps an order document from Express/MongoDB into the shape used by this page.
+function toSale(item: ApiSale): Sale {
+  const id = String(item._id)
+  return {
+    id,
+    orderNumber: `#${id.slice(-6).toUpperCase()}`,
+    listingTitle: item.listingTitle || "Listing",
+    buyerName: item.buyerName || "Buyer",
+    buyerLocation: item.buyerLocation || "Location not provided",
+    amount: Number(item.amount) || 0,
+    orderStatus: ORDER_STATUSES.includes(item.orderStatus as OrderStatus)
+      ? (item.orderStatus as OrderStatus)
+      : "pending",
+    paymentStatus: PAYMENT_STATUSES.includes(item.paymentStatus as PaymentStatus)
+      ? (item.paymentStatus as PaymentStatus)
+      : "pending",
+    placedAt: formatDate(item.createdAt ?? ""),
+    placedOrder: Date.parse(item.createdAt ?? "") || 0,
+  }
+}
 
 const STATUS_FILTERS: { value: "all" | OrderStatus; label: string }[] = [
   { value: "all", label: "All" },
@@ -201,12 +184,52 @@ export default function MySalesPage() {
   const sellerStatus = (session?.user as { sellerStatus?: string | null } | null)
     ?.sellerStatus
 
-  const [sales, setSales] = React.useState<DemoSale[]>(DEMO_SALES)
+  const [sales, setSales] = React.useState<Sale[]>([])
+  const [loading, setLoading] = React.useState(false)
+  const [loaded, setLoaded] = React.useState(false)
+  const [loadError, setLoadError] = React.useState<string | null>(null)
+  const [savingId, setSavingId] = React.useState<string | null>(null)
   const [statusFilter, setStatusFilter] = React.useState<"all" | OrderStatus>("all")
   const [query, setQuery] = React.useState("")
   const [sort, setSort] = React.useState<"newest" | "amount_desc" | "amount_asc">("newest")
-  const [selected, setSelected] = React.useState<DemoSale | null>(null)
+  const [selected, setSelected] = React.useState<Sale | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
+
+  React.useEffect(() => {
+    if (role !== "seller") return
+    let cancelled = false
+
+    fetch("/api/orders/sales")
+      .then(async (response) => ({
+        ok: response.ok,
+        payload: (await response.json()) as {
+          data?: ApiSale[]
+          error?: string
+        },
+      }))
+      .then(({ ok, payload }) => {
+        if (cancelled) return
+        if (!ok || !payload.data) {
+          throw new Error(payload.error ?? "Could not load your sales.")
+        }
+        setSales(payload.data.map(toSale))
+        setLoadError(null)
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setLoadError(
+            error instanceof Error ? error.message : "Could not load your sales."
+          )
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoaded(true)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [role])
 
   React.useEffect(() => {
     if (!selected) return
@@ -245,6 +268,7 @@ export default function MySalesPage() {
         statusFilter === "all" || sale.orderStatus === statusFilter
       const matchesQuery =
         !search ||
+        sale.orderNumber.toLowerCase().includes(search) ||
         sale.id.toLowerCase().includes(search) ||
         sale.listingTitle.toLowerCase().includes(search) ||
         sale.buyerName.toLowerCase().includes(search)
@@ -264,19 +288,57 @@ export default function MySalesPage() {
     setSort("newest")
   }
 
-  function updateOrderStatus(sale: DemoSale, nextStatus: OrderStatus) {
-    setSales((prev) =>
-      prev.map((item) =>
-        item.id === sale.id ? { ...item, orderStatus: nextStatus } : item
+  async function handleRefresh() {
+    setLoading(true)
+    try {
+      const response = await fetch("/api/orders/sales")
+      const payload: { data?: ApiSale[]; error?: string } = await response.json()
+      if (!response.ok || !payload.data) {
+        throw new Error(payload.error ?? "Could not load your sales.")
+      }
+      setSales(payload.data.map(toSale))
+      setLoadError(null)
+    } catch (error) {
+      setLoadError(
+        error instanceof Error ? error.message : "Could not load your sales."
       )
-    )
-    setSelected(null)
-    setNotice(
-      `UI preview: ${sale.id} marked as ${ORDER_STATUS_LABELS[nextStatus].toLowerCase()} in this demo only — nothing was changed in MongoDB.`
-    )
+    } finally {
+      setLoading(false)
+      setLoaded(true)
+    }
   }
 
-  if (isPending) {
+  async function markShipped(sale: Sale) {
+    setSavingId(sale.id)
+    setNotice(null)
+    try {
+      const response = await fetch(
+        `/api/orders/${encodeURIComponent(sale.id)}/ship`,
+        { method: "PATCH" }
+      )
+      const payload: { error?: string } = await response.json()
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Could not mark the order as shipped.")
+      }
+      setSales((prev) =>
+        prev.map((item) =>
+          item.id === sale.id ? { ...item, orderStatus: "shipped" } : item
+        )
+      )
+      setSelected((prev) =>
+        prev?.id === sale.id ? { ...prev, orderStatus: "shipped" } : prev
+      )
+      setNotice(`${sale.orderNumber} marked as shipped and saved to MongoDB.`)
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : "Could not mark the order as shipped."
+      )
+    } finally {
+      setSavingId(null)
+    }
+  }
+
+  if (isPending || (role === "seller" && (!loaded || loading))) {
     return (
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
         <Skeleton className="h-9 w-52" />
@@ -337,7 +399,6 @@ export default function MySalesPage() {
                 <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
                   My Sales
                 </h1>
-                <Badge variant="secondary">UI preview</Badge>
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
                 Track orders for your items, payment status, and what needs shipping.
@@ -355,14 +416,30 @@ export default function MySalesPage() {
         </Button>
       </div>
 
-      {/* Honest UI-only notice */}
-      <div className="mt-6 flex items-start gap-3 rounded-xl border border-[#2F7DBA]/20 bg-[#EEF5FB] px-4 py-3 text-sm text-[#215C8C]">
-        <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        <p>
-          Design preview with sample orders only — the orders API is not connected yet, so no real sales are loaded or changed.
-          {sellerStatus === "pending" && " Your seller account is pending admin approval."}
-        </p>
-      </div>
+      {loadError ? (
+        <Card className="mt-6">
+          <CardContent className="flex flex-col items-center px-6 py-16 text-center">
+            <span className="flex size-14 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <CircleAlert className="size-6" aria-hidden="true" />
+            </span>
+            <h2 className="mt-4 text-lg font-semibold text-foreground">
+              Could not load your sales
+            </h2>
+            <p className="mt-1 max-w-sm text-sm text-muted-foreground">{loadError}</p>
+            <Button variant="outline" className="mt-5" onClick={() => void handleRefresh()}>
+              <RefreshCw className="size-4" aria-hidden="true" />
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+      <>
+      {sellerStatus === "pending" && (
+        <div className="mt-6 flex items-start gap-3 rounded-xl border border-[#D89A1E]/30 bg-[#FDF5E3] px-4 py-3 text-sm text-[#9A6B08]">
+          <Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p>Your seller account is pending admin approval.</p>
+        </div>
+      )}
 
       {notice && (
         <div
@@ -493,6 +570,15 @@ export default function MySalesPage() {
                   <option value="amount_asc">Amount: low to high</option>
                 </select>
               </div>
+              <Button
+                variant="outline"
+                size="icon"
+                className="size-9"
+                aria-label="Refresh sales"
+                onClick={() => void handleRefresh()}
+              >
+                <RefreshCw className="size-4" aria-hidden="true" />
+              </Button>
             </div>
           </div>
         </CardContent>
@@ -544,7 +630,7 @@ export default function MySalesPage() {
                     className="border-b border-border transition-colors last:border-0 hover:bg-muted/20"
                   >
                     <td className="py-3.5 pr-4 pl-5">
-                      <p className="font-medium text-foreground">#{sale.id}</p>
+                      <p className="font-medium text-foreground">{sale.orderNumber}</p>
                       <p className="text-xs text-muted-foreground">{sale.placedAt}</p>
                     </td>
                     <td className="px-4 py-3.5">
@@ -580,21 +666,27 @@ export default function MySalesPage() {
                         >
                           Details
                         </Button>
-                        {sale.orderStatus === "confirmed" && (
-                          <Button
-                            size="sm"
-                            className="h-8 px-2.5 text-xs"
-                            onClick={() => updateOrderStatus(sale, "shipped")}
-                          >
-                            <Truck className="size-3.5" aria-hidden="true" />
-                            Mark shipped
-                          </Button>
-                        )}
+                        {sale.orderStatus === "confirmed" &&
+                          sale.paymentStatus === "paid" && (
+                            <Button
+                              size="sm"
+                              className="h-8 px-2.5 text-xs"
+                              disabled={savingId === sale.id}
+                              onClick={() => void markShipped(sale)}
+                            >
+                              <Truck className="size-3.5" aria-hidden="true" />
+                              {savingId === sale.id ? "Saving…" : "Mark shipped"}
+                            </Button>
+                          )}
                         {sale.orderStatus === "shipped" && (
                           <Button
                             size="sm"
                             className="h-8 px-2.5 text-xs"
-                            onClick={() => updateOrderStatus(sale, "delivered")}
+                            onClick={() =>
+                              setNotice(
+                                `${sale.orderNumber}: "Mark delivered" is not connected yet — who can mark an order delivered is still an open decision.`
+                              )
+                            }
                           >
                             <PackageCheck className="size-3.5" aria-hidden="true" />
                             Mark delivered
@@ -628,7 +720,7 @@ export default function MySalesPage() {
               <div>
                 <p className="text-xs font-medium text-muted-foreground">Order details</p>
                 <h2 id="sale-details-title" className="mt-1 text-xl font-semibold text-foreground">
-                  #{selected.id}
+                  {selected.orderNumber}
                 </h2>
                 <p className="mt-0.5 text-xs text-muted-foreground">Placed {selected.placedAt}</p>
               </div>
@@ -663,7 +755,7 @@ export default function MySalesPage() {
               <Card>
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm">Buyer</CardTitle>
-                  <CardDescription>Delivery details appear once connected.</CardDescription>
+                  <CardDescription>Buyer name and location from the order record.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex items-center gap-3">
                   <UserAvatar name={selected.buyerName} className="size-10" />
@@ -733,14 +825,24 @@ export default function MySalesPage() {
               </div>
 
               <div className="flex flex-col gap-2">
-                {selected.orderStatus === "confirmed" && (
-                  <Button onClick={() => updateOrderStatus(selected, "shipped")}>
-                    <Truck className="size-4" aria-hidden="true" />
-                    Mark as shipped
-                  </Button>
-                )}
+                {selected.orderStatus === "confirmed" &&
+                  selected.paymentStatus === "paid" && (
+                    <Button
+                      disabled={savingId === selected.id}
+                      onClick={() => void markShipped(selected)}
+                    >
+                      <Truck className="size-4" aria-hidden="true" />
+                      {savingId === selected.id ? "Saving…" : "Mark as shipped"}
+                    </Button>
+                  )}
                 {selected.orderStatus === "shipped" && (
-                  <Button onClick={() => updateOrderStatus(selected, "delivered")}>
+                  <Button
+                    onClick={() =>
+                      setNotice(
+                        `${selected.orderNumber}: "Mark delivered" is not connected yet — who can mark an order delivered is still an open decision.`
+                      )
+                    }
+                  >
                     <PackageCheck className="size-4" aria-hidden="true" />
                     Mark as delivered
                   </Button>
@@ -748,13 +850,12 @@ export default function MySalesPage() {
                 <Button variant="outline" onClick={() => setSelected(null)}>
                   Close
                 </Button>
-                <p className="text-center text-[11px] text-muted-foreground">
-                  UI preview — status changes are not saved to MongoDB.
-                </p>
               </div>
             </div>
           </aside>
         </div>
+      )}
+      </>
       )}
     </main>
   )
