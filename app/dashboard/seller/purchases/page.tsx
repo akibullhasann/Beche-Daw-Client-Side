@@ -11,7 +11,6 @@ import {
   Clock3,
   CreditCard,
   ListOrdered,
-  MessageSquareText,
   Package,
   PackageCheck,
   ReceiptText,
@@ -24,6 +23,7 @@ import {
 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
+import { LeaveReviewButton } from "@/components/reviews/leave-review-button"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -37,6 +37,7 @@ import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { UserAvatar } from "@/components/user-avatar"
 import { authClient } from "@/lib/auth-client"
+import { confirmDelivery } from "@/lib/orders"
 import { cn } from "@/lib/utils"
 
 type Role = "user" | "seller" | "admin"
@@ -58,6 +59,7 @@ type ApiPurchase = {
   orderStatus?: string
   paymentStatus?: string
   createdAt?: string
+  reviewed?: boolean
 }
 
 type Purchase = {
@@ -71,6 +73,7 @@ type Purchase = {
   paymentStatus: PaymentStatus
   placedAt: string
   placedOrder: number
+  reviewed: boolean
 }
 
 const ORDER_STATUSES: OrderStatus[] = [
@@ -111,6 +114,7 @@ function toPurchase(item: ApiPurchase): Purchase {
       : "pending",
     placedAt: formatDate(item.createdAt ?? ""),
     placedOrder: Date.parse(item.createdAt ?? "") || 0,
+    reviewed: item.reviewed ?? false,
   }
 }
 
@@ -195,6 +199,26 @@ export default function MyPurchasesPage() {
   const [sort, setSort] = React.useState<"newest" | "amount_desc" | "amount_asc">("newest")
   const [selected, setSelected] = React.useState<Purchase | null>(null)
   const [notice, setNotice] = React.useState<string | null>(null)
+  const [savingId, setSavingId] = React.useState<string | null>(null)
+
+  async function markDelivered(purchase: Purchase) {
+    setSavingId(purchase.id)
+    setNotice(null)
+    try {
+      const updated = toPurchase(await confirmDelivery(purchase.id))
+      setPurchases((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
+      )
+      setSelected((prev) => (prev?.id === updated.id ? updated : prev))
+      setNotice(`${purchase.orderNumber}: delivery confirmed.`)
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : "Could not confirm delivery."
+      )
+    } finally {
+      setSavingId(null)
+    }
+  }
 
   React.useEffect(() => {
     if (role !== "seller") return
@@ -641,29 +665,18 @@ export default function MyPurchasesPage() {
                           <Button
                             size="sm"
                             className="h-8 px-2.5 text-xs"
-                            onClick={() =>
-                              setNotice(
-                                `${purchase.orderNumber}: mark as delivered is not connected yet — who marks an order delivered is still an open decision.`
-                              )
-                            }
+                            disabled={savingId === purchase.id}
+                            onClick={() => void markDelivered(purchase)}
                           >
                             <PackageCheck className="size-3.5" aria-hidden="true" />
-                            Mark delivered
+                            {savingId === purchase.id ? "Saving…" : "Mark delivered"}
                           </Button>
                         )}
-                        {purchase.orderStatus === "delivered" && (
-                          <Button
-                            size="sm"
+                        {purchase.orderStatus === "delivered" && !purchase.reviewed && (
+                          <LeaveReviewButton
+                            orderId={purchase.id}
                             className="h-8 px-2.5 text-xs"
-                            onClick={() =>
-                              setNotice(
-                                `Leave a review for "${purchase.orderNumber}" is not connected yet.`
-                              )
-                            }
-                          >
-                            <MessageSquareText className="size-3.5" aria-hidden="true" />
-                            Leave a review
-                          </Button>
+                          />
                         )}
                       </div>
                     </td>
@@ -800,27 +813,15 @@ export default function MyPurchasesPage() {
               <div className="flex flex-col gap-2">
                 {selected.orderStatus === "shipped" && (
                   <Button
-                    onClick={() =>
-                      setNotice(
-                        `${selected.orderNumber}: mark as delivered is not connected yet — who marks an order delivered is still an open decision.`
-                      )
-                    }
+                    disabled={savingId === selected.id}
+                    onClick={() => void markDelivered(selected)}
                   >
                     <PackageCheck className="size-4" aria-hidden="true" />
-                    Mark as delivered
+                    {savingId === selected.id ? "Saving…" : "Mark as delivered"}
                   </Button>
                 )}
-                {selected.orderStatus === "delivered" && (
-                  <Button
-                    onClick={() =>
-                      setNotice(
-                        `Leave a review for "${selected.orderNumber}" is not connected yet.`
-                      )
-                    }
-                  >
-                    <MessageSquareText className="size-4" aria-hidden="true" />
-                    Leave a review
-                  </Button>
+                {selected.orderStatus === "delivered" && !selected.reviewed && (
+                  <LeaveReviewButton orderId={selected.id} />
                 )}
                 {selected.paymentStatus === "paid" && (
                   <Button

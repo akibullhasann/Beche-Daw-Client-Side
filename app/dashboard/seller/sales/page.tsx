@@ -679,18 +679,9 @@ export default function MySalesPage() {
                             </Button>
                           )}
                         {sale.orderStatus === "shipped" && (
-                          <Button
-                            size="sm"
-                            className="h-8 px-2.5 text-xs"
-                            onClick={() =>
-                              setNotice(
-                                `${sale.orderNumber}: "Mark delivered" is not connected yet — who can mark an order delivered is still an open decision.`
-                              )
-                            }
-                          >
-                            <PackageCheck className="size-3.5" aria-hidden="true" />
-                            Mark delivered
-                          </Button>
+                          <span className="text-xs text-muted-foreground">
+                            Waiting for buyer
+                          </span>
                         )}
                       </div>
                     </td>
@@ -835,18 +826,6 @@ export default function MySalesPage() {
                       {savingId === selected.id ? "Saving…" : "Mark as shipped"}
                     </Button>
                   )}
-                {selected.orderStatus === "shipped" && (
-                  <Button
-                    onClick={() =>
-                      setNotice(
-                        `${selected.orderNumber}: "Mark delivered" is not connected yet — who can mark an order delivered is still an open decision.`
-                      )
-                    }
-                  >
-                    <PackageCheck className="size-4" aria-hidden="true" />
-                    Mark as delivered
-                  </Button>
-                )}
                 <Button variant="outline" onClick={() => setSelected(null)}>
                   Close
                 </Button>

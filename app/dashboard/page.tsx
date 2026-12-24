@@ -21,6 +21,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
+import { NotificationsList } from "@/components/notifications-list"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -64,7 +65,7 @@ const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   user: [
     { label: "Overview", icon: LayoutDashboard, ready: true },
     { label: "My Orders", icon: ListOrdered, ready: true, href: "/dashboard/user/orders" },
-    { label: "My Reviews", icon: Star, ready: false },
+    { label: "My Reviews", icon: Star, ready: true, href: "/dashboard/user/reviews" },
     { label: "Become a Seller", icon: Store, ready: false },
     { label: "Profile", icon: UserRound, ready: false },
   ],
@@ -290,6 +291,8 @@ export default function DashboardPage() {
               </div>
             </CardContent>
           </Card>
+
+          {role !== "admin" && <NotificationsList />}
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>

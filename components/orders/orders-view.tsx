@@ -9,7 +9,6 @@ import {
   CreditCard,
   ListOrdered,
   Loader2,
-  MessageSquareText,
   Package,
   PackageCheck,
   ReceiptText,
@@ -27,7 +26,8 @@ import {
   ORDER_STATUS_FILTERS,
   PaymentStatusLabel,
 } from "@/components/orders/order-status"
-import { StatusNotice } from "@/components/status-notice"
+import { LeaveReviewButton } from "@/components/reviews/leave-review-button"
+import { StatusNotice, type NoticeTone } from "@/components/status-notice"
 import { UserAvatar } from "@/components/user-avatar"
 import { Button } from "@/components/ui/button"
 import {
@@ -42,6 +42,7 @@ import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { authClient } from "@/lib/auth-client"
 import {
+  confirmDelivery,
   formatPrice,
   toOrderView,
   type ApiOrder,
@@ -89,7 +90,11 @@ export function OrdersView({ mode }: { mode: OrdersViewMode }) {
   const [query, setQuery] = React.useState("")
   const [sort, setSort] = React.useState<SortOption>("newest")
   const [selected, setSelected] = React.useState<OrderView | null>(null)
-  const [notice, setNotice] = React.useState<string | null>(null)
+  const [deliveringId, setDeliveringId] = React.useState<string | null>(null)
+  const [notice, setNotice] = React.useState<{
+    tone: NoticeTone
+    text: string
+  } | null>(null)
 
   const allowed = config.allowedRoles.includes(role)
 
@@ -207,6 +212,28 @@ export function OrdersView({ mode }: { mode: OrdersViewMode }) {
     setSort("newest")
   }
 
+  async function handleMarkDelivered(order: OrderView) {
+    setDeliveringId(order.id)
+    setNotice(null)
+    try {
+      const updated = toOrderView(await confirmDelivery(order.id))
+      setOrders((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
+      setSelected((prev) => (prev?.id === updated.id ? updated : prev))
+      setNotice({
+        tone: "success",
+        text: `${order.orderNumber}: delivery confirmed. You and the seller have been notified.`,
+      })
+    } catch (error) {
+      setNotice({
+        tone: "error",
+        text:
+          error instanceof Error ? error.message : "Could not confirm delivery.",
+      })
+    } finally {
+      setDeliveringId(null)
+    }
+  }
+
   if (isPending || (allowed && (!loaded || loading))) {
     return (
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
@@ -294,8 +321,12 @@ export function OrdersView({ mode }: { mode: OrdersViewMode }) {
           )}
 
           {notice && (
-            <StatusNotice tone="info" role="status" className="mt-4">
-              {notice}
+            <StatusNotice
+              tone={notice.tone}
+              role={notice.tone === "error" ? "alert" : "status"}
+              className="mt-4"
+            >
+              {notice.text}
             </StatusNotice>
           )}
 
@@ -543,35 +574,30 @@ export function OrdersView({ mode }: { mode: OrdersViewMode }) {
                               <Button
                                 size="sm"
                                 className="h-8 px-2.5 text-xs"
-                                onClick={() =>
-                                  setNotice(
-                                    `${order.orderNumber}: mark as delivered is not connected yet — who marks an order delivered is still an open decision.`
-                                  )
-                                }
+                                disabled={deliveringId === order.id}
+                                onClick={() => void handleMarkDelivered(order)}
                               >
-                                <PackageCheck
-                                  className="size-3.5"
-                                  aria-hidden="true"
-                                />
-                                Mark delivered
+                                {deliveringId === order.id ? (
+                                  <Loader2
+                                    className="size-3.5 animate-spin"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <PackageCheck
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                {deliveringId === order.id
+                                  ? "Confirming…"
+                                  : "Mark delivered"}
                               </Button>
                             ) : null}
-                            {order.orderStatus === "delivered" ? (
-                              <Button
-                                size="sm"
+                            {order.orderStatus === "delivered" && !order.reviewed ? (
+                              <LeaveReviewButton
+                                orderId={order.id}
                                 className="h-8 px-2.5 text-xs"
-                                onClick={() =>
-                                  setNotice(
-                                    `Leave a review for "${order.orderNumber}" is not connected yet.`
-                                  )
-                                }
-                              >
-                                <MessageSquareText
-                                  className="size-3.5"
-                                  aria-hidden="true"
-                                />
-                                Leave a review
-                              </Button>
+                              />
                             ) : null}
                           </div>
                         </td>
@@ -701,7 +727,9 @@ export function OrdersView({ mode }: { mode: OrdersViewMode }) {
                       ),
                     },
                     {
-                      label: "Delivered",
+                      label: selected.deliveredAt
+                        ? `Delivered · ${selected.deliveredAt}`
+                        : "Delivered",
                       done: selected.orderStatus === "delivered",
                     },
                   ].map((step, index) => (
@@ -730,35 +758,33 @@ export function OrdersView({ mode }: { mode: OrdersViewMode }) {
               <div className="flex flex-col gap-2">
                 {selected.orderStatus === "shipped" ? (
                   <Button
-                    onClick={() =>
-                      setNotice(
-                        `${selected.orderNumber}: mark as delivered is not connected yet — who marks an order delivered is still an open decision.`
-                      )
-                    }
+                    disabled={deliveringId === selected.id}
+                    onClick={() => void handleMarkDelivered(selected)}
                   >
-                    <PackageCheck className="size-4" aria-hidden="true" />
-                    Mark as delivered
+                    {deliveringId === selected.id ? (
+                      <Loader2
+                        className="size-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <PackageCheck className="size-4" aria-hidden="true" />
+                    )}
+                    {deliveringId === selected.id
+                      ? "Confirming…"
+                      : "Mark as delivered"}
                   </Button>
                 ) : null}
-                {selected.orderStatus === "delivered" ? (
-                  <Button
-                    onClick={() =>
-                      setNotice(
-                        `Leave a review for "${selected.orderNumber}" is not connected yet.`
-                      )
-                    }
-                  >
-                    <MessageSquareText className="size-4" aria-hidden="true" />
-                    Leave a review
-                  </Button>
+                {selected.orderStatus === "delivered" && !selected.reviewed ? (
+                  <LeaveReviewButton orderId={selected.id} />
                 ) : null}
                 {selected.paymentStatus === "paid" ? (
                   <Button
                     variant="outline"
                     onClick={() =>
-                      setNotice(
-                        `Receipt download for "${selected.orderNumber}" is not connected yet.`
-                      )
+                      setNotice({
+                        tone: "info",
+                        text: `Receipt download for "${selected.orderNumber}" is not connected yet.`,
+                      })
                     }
                   >
                     <ReceiptText className="size-4" aria-hidden="true" />

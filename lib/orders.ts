@@ -17,6 +17,8 @@ export type ApiOrder = {
   orderStatus?: string
   paymentStatus?: string
   createdAt?: string
+  deliveredAt?: string
+  reviewed?: boolean
 }
 
 export type OrderView = {
@@ -29,7 +31,9 @@ export type OrderView = {
   orderStatus: OrderStatus
   paymentStatus: PaymentStatus
   placedAt: string
+  deliveredAt: string | null
   placedOrder: number
+  reviewed: boolean
 }
 
 export const ORDER_STATUSES: OrderStatus[] = [
@@ -63,6 +67,22 @@ export function formatOrderDate(value?: string) {
   })
 }
 
+// Buyer confirms delivery. Shared by My Orders and My Purchases.
+export async function confirmDelivery(orderId: string): Promise<ApiOrder> {
+  const response = await fetch(
+    `/api/orders/${encodeURIComponent(orderId)}/deliver`,
+    { method: "PATCH" }
+  )
+  const payload: { data?: { order?: ApiOrder }; error?: string } =
+    await response.json()
+  if (!response.ok || !payload.data?.order) {
+    throw new Error(
+      payload.error ?? "Could not confirm delivery. Please try again."
+    )
+  }
+  return payload.data.order
+}
+
 // Maps an order document from Express/MongoDB into the shape used by order pages.
 export function toOrderView(item: ApiOrder): OrderView {
   const id = String(item._id)
@@ -80,6 +100,8 @@ export function toOrderView(item: ApiOrder): OrderView {
       ? (item.paymentStatus as PaymentStatus)
       : "pending",
     placedAt: formatOrderDate(item.createdAt),
+    deliveredAt: item.deliveredAt ? formatOrderDate(item.deliveredAt) : null,
     placedOrder: Date.parse(item.createdAt ?? "") || 0,
+    reviewed: item.reviewed ?? false,
   }
 }
