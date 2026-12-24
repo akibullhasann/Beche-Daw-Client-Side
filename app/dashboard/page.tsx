@@ -70,7 +70,7 @@ const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   ],
   seller: [
     { label: "Overview", icon: LayoutDashboard, ready: true },
-    { label: "My Listings", icon: Package, ready: false },
+    { label: "My Listings", icon: Package, ready: true, href: "/dashboard/seller/my-listings" },
     { label: "Create Listing", icon: PlusCircle, ready: true, href: "/dashboard/seller/create-listing" },
     { label: "My Sales", icon: ShoppingBag, ready: false },
     { label: "My Purchases", icon: ListOrdered, ready: false },
@@ -79,7 +79,7 @@ const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   admin: [
     { label: "Overview", icon: LayoutDashboard, ready: true },
     { label: "Manage Users", icon: Users, ready: true, href: "/dashboard/admin/users" },
-    { label: "Manage Sellers", icon: Store, ready: false },
+    { label: "Manage Sellers", icon: Store, ready: true, href: "/dashboard/admin/sellers" },
     { label: "Manage Listings", icon: Package, ready: false },
     { label: "Manage Categories", icon: Tag, ready: false },
     { label: "Manage Orders", icon: ListOrdered, ready: false },

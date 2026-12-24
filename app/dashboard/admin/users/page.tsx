@@ -1,4 +1,4 @@
-"use client"
+﻿"use client"
 
 import Link from "next/link"
 import * as React from "react"
@@ -61,9 +61,7 @@ export default function AdminUsersPage() {
       }
       setUsers(payload.data)
       setError(null)
-      setSelectedRoles(
-        Object.fromEntries(payload.data.map((u) => [u.id, u.role]))
-      )
+      setSelectedRoles(Object.fromEntries(payload.data.map((u) => [u.id, u.role])))
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load users.")
     } finally {
@@ -86,9 +84,7 @@ export default function AdminUsersPage() {
         }
         setUsers(payload.data)
         setError(null)
-        setSelectedRoles(
-          Object.fromEntries(payload.data.map((u) => [u.id, u.role]))
-        )
+        setSelectedRoles(Object.fromEntries(payload.data.map((u) => [u.id, u.role])))
       })
       .catch((err) => {
         if (!cancelled) {
@@ -123,35 +119,10 @@ export default function AdminUsersPage() {
       setUsers((prev) => prev.map((u) => (u.id === user.id ? payload.data! : u)))
       setNotice(
         `${user.name}: role changed to ${nextRole}` +
-          (nextRole === "seller" ? " (seller status: pending approval)" : "")
+          (nextRole === "seller" ? " (seller status set to pending — review in Manage Sellers)" : "")
       )
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update role.")
-    } finally {
-      setSavingId(null)
-    }
-  }
-
-  async function handleSellerStatus(user: UserRow, sellerStatus: "approved" | "rejected") {
-    setSavingId(user.id)
-    setNotice(null)
-    setError(null)
-    try {
-      const response = await fetch(`/api/admin/users/${user.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sellerStatus }),
-      })
-      const payload: { data?: UserRow; error?: string } = await response.json()
-      if (!response.ok || !payload.data) {
-        throw new Error(payload.error ?? "Could not update seller status.")
-      }
-      setUsers((prev) => prev.map((u) => (u.id === user.id ? payload.data! : u)))
-      setNotice(
-        `${user.name}: seller ${sellerStatus === "approved" ? "approved" : "rejected"}.`
-      )
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update seller status.")
     } finally {
       setSavingId(null)
     }
@@ -184,11 +155,7 @@ export default function AdminUsersPage() {
               Back to Dashboard
             </Button>
             {!session?.user && (
-              <Button
-                variant="outline"
-                render={<Link href="/login" />}
-                nativeButton={false}
-              >
+              <Button variant="outline" render={<Link href="/login" />} nativeButton={false}>
                 Login
               </Button>
             )}
@@ -201,9 +168,7 @@ export default function AdminUsersPage() {
   const query = search.trim().toLowerCase()
   const visibleUsers = query
     ? users.filter(
-        (u) =>
-          u.name.toLowerCase().includes(query) ||
-          u.email.toLowerCase().includes(query)
+        (u) => u.name.toLowerCase().includes(query) || u.email.toLowerCase().includes(query)
       )
     : users
 
@@ -221,11 +186,13 @@ export default function AdminUsersPage() {
             <ArrowLeft className="size-4" aria-hidden="true" />
             Dashboard
           </Button>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
-            Manage Users
-          </h1>
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">Manage Users</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Change a user&apos;s role. New sellers stay pending until you approve them.
+            Change account roles. Approve or reject sellers in{" "}
+            <Link href="/dashboard/admin/sellers" className="font-medium text-primary underline-offset-4 hover:underline">
+              Manage Sellers
+            </Link>
+            .
           </p>
         </div>
         <Button
@@ -243,19 +210,12 @@ export default function AdminUsersPage() {
       </div>
 
       {notice && (
-        <p
-          role="status"
-          aria-live="polite"
-          className="mt-4 rounded-lg border border-primary/20 bg-brand-soft px-3.5 py-2.5 text-sm text-primary"
-        >
+        <p role="status" aria-live="polite" className="mt-4 rounded-lg border border-primary/20 bg-brand-soft px-3.5 py-2.5 text-sm text-primary">
           {notice}
         </p>
       )}
       {error && (
-        <div
-          role="alert"
-          className="mt-4 flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-3 text-sm text-destructive"
-        >
+        <div role="alert" className="mt-4 flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-3 text-sm text-destructive">
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
@@ -265,15 +225,10 @@ export default function AdminUsersPage() {
         <CardHeader className="gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="text-base">Users</CardTitle>
-            <CardDescription>
-              Showing up to 100 accounts from MongoDB
-            </CardDescription>
+            <CardDescription>Showing up to 100 accounts from MongoDB</CardDescription>
           </div>
           <div className="relative w-full sm:w-64">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -314,59 +269,29 @@ export default function AdminUsersPage() {
                       <tr key={user.id} className="border-b border-border last:border-0">
                         <td className="py-3 pr-4">
                           <div className="flex items-center gap-2.5">
-                            <UserAvatar
-                              name={user.name}
-                              image={user.image}
-                              className="size-8 text-xs"
-                            />
+                            <UserAvatar name={user.name} image={user.image} className="size-8 text-xs" />
                             <div className="min-w-0">
-                              <p className="truncate font-medium text-foreground">
-                                {user.name}
-                              </p>
-                              <p className="truncate text-xs text-muted-foreground">
-                                {user.email}
-                              </p>
+                              <p className="truncate font-medium text-foreground">{user.name}</p>
+                              <p className="truncate text-xs text-muted-foreground">{user.email}</p>
                             </div>
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <Badge variant="secondary" className="capitalize">
-                            {user.role}
-                          </Badge>
+                          <Badge variant="secondary" className="capitalize">{user.role}</Badge>
                         </td>
                         <td className="px-4 py-3">
                           {user.role === "seller" ? (
-                            <div className="flex items-center gap-2">
-                              <Badge
-                                variant="outline"
-                                className={cn(
-                                  user.sellerStatus === "approved" && "border-primary text-primary",
-                                  user.sellerStatus === "rejected" && "border-destructive text-destructive"
-                                )}
-                              >
-                                {user.sellerStatus ?? "pending"}
-                              </Badge>
-                              {user.sellerStatus !== "approved" && (
-                                <Button
-                                  size="xs"
-                                  variant="outline"
-                                  disabled={saving}
-                                  onClick={() => void handleSellerStatus(user, "approved")}
-                                >
-                                  Approve
-                                </Button>
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                "capitalize",
+                                user.sellerStatus === "approved" && "border-primary text-primary",
+                                user.sellerStatus === "rejected" && "border-destructive text-destructive",
+                                (user.sellerStatus ?? "pending") === "pending" && "border-chart-4 text-chart-4"
                               )}
-                              {user.sellerStatus !== "rejected" && (
-                                <Button
-                                  size="xs"
-                                  variant="ghost"
-                                  disabled={saving}
-                                  onClick={() => void handleSellerStatus(user, "rejected")}
-                                >
-                                  Reject
-                                </Button>
-                              )}
-                            </div>
+                            >
+                              {user.sellerStatus ?? "pending"}
+                            </Badge>
                           ) : (
                             <span className="text-muted-foreground">—</span>
                           )}
@@ -391,16 +316,8 @@ export default function AdminUsersPage() {
                                 </option>
                               ))}
                             </select>
-                            <Button
-                              size="sm"
-                              disabled={!dirty || saving}
-                              onClick={() => void handleSaveRole(user)}
-                            >
-                              {saving ? (
-                                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                              ) : (
-                                "Save"
-                              )}
+                            <Button size="sm" disabled={!dirty || saving} onClick={() => void handleSaveRole(user)}>
+                              {saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : "Save"}
                             </Button>
                           </div>
                         </td>

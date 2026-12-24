@@ -50,6 +50,7 @@ type PreviewImage = {
   id: string
   url: string
   name: string
+  file: File
 }
 
 const CATEGORIES = [
@@ -63,6 +64,28 @@ const CATEGORIES = [
   "Vehicles",
   "Other",
 ]
+
+// Temporary until a real `categories` collection exists in MongoDB.
+// MongoDB stores categoryId as an ObjectId (24 hex characters).
+const CATEGORY_IDS: Record<string, string> = {
+  Furniture: "665000000000000000000001",
+  Electronics: "665000000000000000000002",
+  "Mobile Phones": "665000000000000000000003",
+  "Home Appliances": "665000000000000000000004",
+  Books: "665000000000000000000005",
+  Fashion: "665000000000000000000006",
+  "Sports & Outdoors": "665000000000000000000007",
+  Vehicles: "665000000000000000000008",
+  Other: "665000000000000000000009",
+}
+
+// MongoDB listing schema allows: new | like-new | used | refurbished.
+const CONDITION_MAP: Record<Condition, "like-new" | "used"> = {
+  "like-new": "like-new",
+  good: "used",
+  fair: "used",
+  used: "used",
+}
 
 const CONDITIONS: { value: Condition; label: string; hint: string }[] = [
   { value: "like-new", label: "Like new", hint: "Barely used, no visible marks" },
@@ -122,11 +145,14 @@ export default function CreateListingPage() {
   const [form, setForm] = React.useState<ListingForm>(INITIAL_FORM)
   const [images, setImages] = React.useState<PreviewImage[]>([])
   const [dragActive, setDragActive] = React.useState(false)
-  const [savedDemo, setSavedDemo] = React.useState(false)
+  const [submitting, setSubmitting] = React.useState(false)
+  const [savedListing, setSavedListing] = React.useState(false)
+  const [submitError, setSubmitError] = React.useState<string | null>(null)
   const fileRef = React.useRef<HTMLInputElement>(null)
 
   function update<K extends keyof ListingForm>(key: K, value: ListingForm[K]) {
-    setSavedDemo(false)
+    setSavedListing(false)
+    setSubmitError(null)
     setForm((prev) => ({ ...prev, [key]: value }))
   }
 
@@ -139,9 +165,11 @@ export default function CreateListingPage() {
         id: `${file.name}-${file.size}-${Math.random().toString(36).slice(2)}`,
         url: URL.createObjectURL(file),
         name: file.name,
+        file,
       }))
     if (next.length) {
-      setSavedDemo(false)
+      setSavedListing(false)
+      setSubmitError(null)
       setImages((prev) => [...prev, ...next].slice(0, 5))
     }
   }
@@ -154,10 +182,82 @@ export default function CreateListingPage() {
     })
   }
 
+  // Posts the form to our API, which saves the listing in MongoDB.
+  async function postListing() {
+    setSubmitError(null)
+    setSavedListing(false)
+
+    const categoryId = CATEGORY_IDS[form.category]
+    const condition = form.condition ? CONDITION_MAP[form.condition] : ""
+    const price = Number(form.price)
+
+    if (
+      !form.title.trim() ||
+      !form.description.trim() ||
+      !categoryId ||
+      !condition ||
+      !Number.isFinite(price) ||
+      price <= 0 ||
+      !form.location.trim() ||
+      images.length === 0
+    ) {
+      setSubmitError("Please complete all required fields and add at least one photo.")
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      // 1) Upload each photo (ImgBB via our server route) to get real image URLs.
+      const imageUrls: string[] = []
+      for (const image of images) {
+        const uploadBody = new FormData()
+        uploadBody.append("file", image.file)
+        const uploadRes = await fetch("/api/upload/image", {
+          method: "POST",
+          body: uploadBody,
+        })
+        const uploadData: { url?: string; error?: string } = await uploadRes.json()
+        if (!uploadRes.ok || !uploadData.url) {
+          throw new Error(uploadData.error ?? `Could not upload ${image.name}.`)
+        }
+        imageUrls.push(uploadData.url)
+      }
+
+      // 2) POST to /api/listings -> Express -> MongoDB (sellerId from auth, status: pending).
+      const res = await fetch("/api/listings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: form.title.trim(),
+          description: form.description.trim(),
+          price,
+          categoryId,
+          condition,
+          location: form.location.trim(),
+          images: imageUrls,
+        }),
+      })
+      const payload: { error?: string } = await res.json()
+      if (!res.ok) {
+        throw new Error(payload.error ?? "Could not save listing.")
+      }
+
+      setSavedListing(true)
+      setForm(INITIAL_FORM)
+      images.forEach((img) => URL.revokeObjectURL(img.url))
+      setImages([])
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error ? error.message : "Could not publish listing."
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    // UI only: no API call. This confirms the layout/flow.
-    setSavedDemo(true)
+    void postListing()
   }
 
   const coverImage = images[0]?.url ?? null
@@ -192,7 +292,7 @@ export default function CreateListingPage() {
           </div>
         </div>
         <Badge variant="secondary" className="mt-1">
-          UI preview only
+          Saves as pending approval
         </Badge>
       </div>
 
@@ -212,7 +312,17 @@ export default function CreateListingPage() {
         </div>
       )}
 
-      {savedDemo && (
+      {submitError && (
+        <div
+          role="alert"
+          className="mt-6 flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3.5 text-sm text-destructive"
+        >
+          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{submitError}</span>
+        </div>
+      )}
+
+      {savedListing && (
         <div
           role="status"
           aria-live="polite"
@@ -220,9 +330,9 @@ export default function CreateListingPage() {
         >
           <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <div>
-            <p className="font-medium">Listing preview ready</p>
+            <p className="font-medium">Listing saved to MongoDB</p>
             <p className="mt-1 text-primary/80">
-              This is a UI-only demo. No listing was saved and no image was uploaded.
+              It is pending admin approval and will appear on the marketplace once approved.
             </p>
           </div>
         </div>
@@ -533,12 +643,15 @@ export default function CreateListingPage() {
                   setForm(INITIAL_FORM)
                   images.forEach((img) => URL.revokeObjectURL(img.url))
                   setImages([])
-                  setSavedDemo(false)
+                  setSavedListing(false)
+                  setSubmitError(null)
                 }}
               >
                 Clear
               </Button>
-              <Button type="submit">Publish listing</Button>
+              <Button type="submit" disabled={submitting || !canCreate}>
+                {submitting ? "Publishing..." : "Publish listing"}
+              </Button>
             </div>
           </div>
         </form>
