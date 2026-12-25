@@ -82,7 +82,7 @@ const NAV_BY_ROLE: Record<Role, NavItem[]> = {
     { label: "Manage Users", icon: Users, ready: true, href: "/dashboard/admin/users" },
     { label: "Manage Sellers", icon: Store, ready: true, href: "/dashboard/admin/sellers" },
     { label: "Manage Listings", icon: Package, ready: true, href: "/dashboard/admin/listings" },
-    { label: "Manage Categories", icon: Tag, ready: false },
+    { label: "Manage Categories", icon: Tag, ready: true, href: "/dashboard/admin/categories" },
     { label: "Manage Orders", icon: ListOrdered, ready: false },
     { label: "Manage Transactions", icon: CreditCard, ready: false },
     { label: "Manage Reviews", icon: Star, ready: false },
