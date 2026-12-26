@@ -1,35 +1,11 @@
 import Image from "next/image"
+import Link from "next/link"
 
-import "@/lib/env"
-import { BuyNowButton } from "@/components/listings/buy-now-button"
 import { StatusNotice } from "@/components/status-notice"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { loadListings } from "@/lib/listings"
 import { formatPrice } from "@/lib/orders"
-
-type Listing = {
-  _id: string
-  title: string
-  images: string[]
-  price: number
-  condition: string
-  location: string
-}
-
-// The API only sends approved listings here. Returns null if the API is not reachable.
-async function loadListings(): Promise<Listing[] | null> {
-  try {
-    const serverUrl = process.env.SERVER_HOST_URL ?? "http://localhost:5000"
-    const response = await fetch(
-      `${serverUrl.trim().replace(/\/+$/, "")}/api/v1/listings`,
-      { cache: "no-store" }
-    )
-    const payload = await response.json()
-    return payload.data ?? null
-  } catch (error) {
-    console.error("Could not load listings", error)
-    return null
-  }
-}
 
 export default async function ListingsPage({
   searchParams,
@@ -86,7 +62,13 @@ export default async function ListingsPage({
                 <span className="capitalize">{listing.condition}</span> ·{" "}
                 {listing.location}
               </p>
-              <BuyNowButton listingId={listing._id} />
+              <Button
+                className="w-full"
+                render={<Link href={`/checkout/${listing._id}`} />}
+                nativeButton={false}
+              >
+                Buy Now
+              </Button>
             </CardContent>
           </Card>
         ))}

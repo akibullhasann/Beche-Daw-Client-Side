@@ -42,7 +42,7 @@ export function BuyNowButton({ listingId }: { listingId: string }) {
     <div>
       <Button className="w-full" onClick={handleBuy} disabled={loading}>
         <ShoppingBag className="size-4" aria-hidden="true" />
-        {loading ? "Opening payment..." : "Buy Now"}
+        {loading ? "Opening payment..." : "Pay with card"}
       </Button>
       {error && (
         <p role="alert" className="mt-2 text-sm text-destructive">
