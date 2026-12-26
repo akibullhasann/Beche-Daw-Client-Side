@@ -49,10 +49,9 @@ export function ListingCard({
         <p className="mt-auto text-lg font-bold text-foreground">
           {formatPrice(listing.price)}
         </p>
-        {/* There is no listing details page yet, so this opens the checkout page. */}
         <Button
           className="w-full"
-          render={<Link href={`/checkout/${listing._id}`} />}
+          render={<Link href={`/listings/${listing._id}`} />}
           nativeButton={false}
         >
           View Details
