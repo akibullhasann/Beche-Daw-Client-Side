@@ -4,6 +4,7 @@ import { Plus_Jakarta_Sans } from "next/font/google"
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { AssistantWidget } from "@/components/assistant/assistant-widget"
 import { Navbar } from "@/components/navbar"
 import { cn } from "@/lib/utils"
 
@@ -30,6 +31,7 @@ export default function RootLayout({
           <TooltipProvider>
             <Navbar />
             <div className="min-h-[calc(100svh-4rem)]">{children}</div>
+            <AssistantWidget />
           </TooltipProvider>
         </ThemeProvider>
       </body>

@@ -1,29 +1,22 @@
 ﻿import Image from "next/image"
 import Link from "next/link"
 import {
-  ArrowRight,
   BadgeCheck,
   PackageCheck,
   Search,
   ShieldCheck,
 } from "lucide-react"
 
-import { mockSession } from "@/lib/mock-session"
-
-function getStartSellingHref() {
-  const session = mockSession
-  if (!session) return "/register?role=seller"
-  if (session.user.role === "admin") return null
-  if (session.user.role === "seller") {
-    if (session.user.sellerStatus === "approved") return "/dashboard/seller/listings/create"
-    return "/dashboard/seller"
-  }
-  return "/become-seller"
-}
+import { CategoriesSection } from "@/components/home/categories-section"
+import { CtaSection } from "@/components/home/cta-section"
+import { FeaturedListings } from "@/components/home/featured-listings"
+import { Footer } from "@/components/footer"
+import { HowItWorks } from "@/components/home/how-it-works"
+import { StartSellingLink } from "@/components/home/start-selling-link"
+import { Testimonials } from "@/components/home/testimonials"
+import { WhyChoose } from "@/components/home/why-choose"
 
 export default function Page() {
-  const startSellingHref = getStartSellingHref()
-
   return (
     <main className="overflow-x-clip bg-background">
       <section className="relative isolate">
@@ -37,7 +30,7 @@ export default function Page() {
         />
 
         <div className="mx-auto grid max-w-7xl gap-12 px-4 py-14 sm:px-6 sm:py-18 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-10 lg:px-8 lg:py-24">
-          <div className="max-w-2xl">
+          <div className="max-w-2xl motion-safe:animate-in fade-in slide-in-from-bottom-4 duration-300">
             <p className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-brand-soft px-3 py-1 text-xs font-semibold tracking-wide text-primary">
               <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
               A trusted local marketplace
@@ -54,15 +47,7 @@ export default function Page() {
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              {startSellingHref && (
-                <Link
-                  href={startSellingHref}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                >
-                  Start Selling
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
-              )}
+              <StartSellingLink className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background" />
               <Link
                 href="/listings"
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border bg-background px-6 text-sm font-semibold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
@@ -147,6 +132,14 @@ export default function Page() {
           </div>
         </div>
       </section>
+
+      <FeaturedListings />
+      <CategoriesSection />
+      <HowItWorks />
+      <WhyChoose />
+      <Testimonials />
+      <CtaSection />
+      <Footer />
     </main>
   )
 }
