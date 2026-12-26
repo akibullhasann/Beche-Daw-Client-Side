@@ -6,28 +6,27 @@ import {
   ArrowUpDown,
   Banknote,
   CircleAlert,
-  CreditCard,
   ListOrdered,
   Loader2,
   Package,
   PackageCheck,
-  ReceiptText,
   RefreshCw,
   Search,
   ShieldCheck,
   Truck,
-  UserRound,
-  X,
 } from "lucide-react"
+import { toast } from "sonner"
 
 import { DashboardPageHeader } from "@/components/dashboard-page-header"
 import {
   OrderStatusBadge,
   ORDER_STATUS_FILTERS,
   PaymentStatusLabel,
+  RefundLabel,
 } from "@/components/orders/order-status"
+import { Pagination } from "@/components/pagination"
 import { LeaveReviewButton } from "@/components/reviews/leave-review-button"
-import { StatusNotice, type NoticeTone } from "@/components/status-notice"
+import { StatusNotice } from "@/components/status-notice"
 import { UserAvatar } from "@/components/user-avatar"
 import { Button } from "@/components/ui/button"
 import {
@@ -38,8 +37,8 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
+import { usePagination } from "@/hooks/use-pagination"
 import { authClient } from "@/lib/auth-client"
 import {
   confirmDelivery,
@@ -89,12 +88,8 @@ export function OrdersView({ mode }: { mode: OrdersViewMode }) {
   )
   const [query, setQuery] = React.useState("")
   const [sort, setSort] = React.useState<SortOption>("newest")
-  const [selected, setSelected] = React.useState<OrderView | null>(null)
+  const paginate = usePagination(`${query}|${statusFilter}|${sort}`)
   const [deliveringId, setDeliveringId] = React.useState<string | null>(null)
-  const [notice, setNotice] = React.useState<{
-    tone: NoticeTone
-    text: string
-  } | null>(null)
 
   const allowed = config.allowedRoles.includes(role)
 
@@ -155,15 +150,6 @@ export function OrdersView({ mode }: { mode: OrdersViewMode }) {
     }
   }, [allowed])
 
-  React.useEffect(() => {
-    if (!selected) return
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setSelected(null)
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [selected])
-
   const counts = React.useMemo(
     () => ({
       all: orders.length,
@@ -205,6 +191,7 @@ export function OrdersView({ mode }: { mode: OrdersViewMode }) {
       return b.placedOrder - a.placedOrder
     })
   }, [orders, statusFilter, query, sort])
+  const { pageItems, paging } = paginate(visibleOrders)
 
   function clearFilters() {
     setStatusFilter("all")
@@ -214,21 +201,16 @@ export function OrdersView({ mode }: { mode: OrdersViewMode }) {
 
   async function handleMarkDelivered(order: OrderView) {
     setDeliveringId(order.id)
-    setNotice(null)
     try {
       const updated = toOrderView(await confirmDelivery(order.id))
       setOrders((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
-      setSelected((prev) => (prev?.id === updated.id ? updated : prev))
-      setNotice({
-        tone: "success",
-        text: `${order.orderNumber}: delivery confirmed. You and the seller have been notified.`,
-      })
+      toast.success(
+        `${order.orderNumber}: delivery confirmed. You and the seller have been notified.`
+      )
     } catch (error) {
-      setNotice({
-        tone: "error",
-        text:
-          error instanceof Error ? error.message : "Could not confirm delivery.",
-      })
+      toast.error(
+        error instanceof Error ? error.message : "Could not confirm delivery."
+      )
     } finally {
       setDeliveringId(null)
     }
@@ -317,16 +299,6 @@ export function OrdersView({ mode }: { mode: OrdersViewMode }) {
           {sellerStatus === "pending" && (
             <StatusNotice tone="warning" className="mt-6">
               Your seller account is pending admin approval.
-            </StatusNotice>
-          )}
-
-          {notice && (
-            <StatusNotice
-              tone={notice.tone}
-              role={notice.tone === "error" ? "alert" : "status"}
-              className="mt-4"
-            >
-              {notice.text}
             </StatusNotice>
           )}
 
@@ -517,7 +489,7 @@ export function OrdersView({ mode }: { mode: OrdersViewMode }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {visibleOrders.map((order) => (
+                    {pageItems.map((order) => (
                       <tr
                         key={order.id}
                         className="border-b border-border transition-colors last:border-0 hover:bg-muted/20"
@@ -559,6 +531,7 @@ export function OrdersView({ mode }: { mode: OrdersViewMode }) {
                         </td>
                         <td className="px-4 py-3.5">
                           <OrderStatusBadge status={order.orderStatus} />
+                          <RefundLabel status={order.refundStatus} />
                         </td>
                         <td className="py-3.5 pr-5 pl-4">
                           <div className="flex items-center justify-end gap-2">
@@ -566,7 +539,12 @@ export function OrdersView({ mode }: { mode: OrdersViewMode }) {
                               variant="ghost"
                               size="sm"
                               className="h-8 px-2.5 text-xs"
-                              onClick={() => setSelected(order)}
+                              render={
+                                <Link
+                                  href={`/dashboard/user/orders/${order.id}`}
+                                />
+                              }
+                              nativeButton={false}
                             >
                               Details
                             </Button>
@@ -608,197 +586,9 @@ export function OrdersView({ mode }: { mode: OrdersViewMode }) {
               </div>
             </Card>
           )}
+          <Pagination {...paging} />
         </>
       )}
-
-      {selected ? (
-        <div
-          className="fixed inset-0 z-50 flex justify-end bg-foreground/40 backdrop-blur-xs"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setSelected(null)
-          }}
-        >
-          <aside
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="order-details-title"
-            className="flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-border bg-card shadow-xl"
-          >
-            <div className="flex items-start justify-between gap-3 border-b border-border p-6">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">
-                  Order details
-                </p>
-                <h2
-                  id="order-details-title"
-                  className="mt-1 text-xl font-semibold text-foreground"
-                >
-                  {selected.orderNumber}
-                </h2>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Placed {selected.placedAt}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                aria-label="Close order details"
-                className="rounded-md p-1 text-muted-foreground hover:text-foreground"
-              >
-                <X className="size-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="space-y-6 p-6">
-              <div className="flex flex-wrap items-center gap-2">
-                <OrderStatusBadge status={selected.orderStatus} />
-                <PaymentStatusLabel status={selected.paymentStatus} />
-              </div>
-
-              <Card>
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-sm">Item</CardTitle>
-                </CardHeader>
-                <CardContent className="flex items-center justify-between gap-3 text-sm">
-                  <p className="font-medium text-foreground">
-                    {selected.listingTitle}
-                  </p>
-                  <p className="shrink-0 font-semibold text-[#D96A32]">
-                    {formatPrice(selected.amount)}
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-sm">Seller</CardTitle>
-                </CardHeader>
-                <CardContent className="flex items-center gap-3">
-                  <UserAvatar name={selected.sellerName} className="size-10" />
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-foreground">
-                      {selected.sellerName}
-                    </p>
-                    <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                      <UserRound className="size-3" aria-hidden="true" />
-                      {selected.sellerLocation}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-sm">Payment</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Method</span>
-                    <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                      <CreditCard className="size-3.5" aria-hidden="true" />
-                      Stripe
-                    </span>
-                  </div>
-                  <Separator />
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Amount</span>
-                    <span className="font-semibold text-foreground">
-                      {formatPrice(selected.amount)}
-                    </span>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <div>
-                <p className="text-sm font-medium text-foreground">
-                  Order timeline
-                </p>
-                <ol className="mt-3 space-y-3 border-l border-border pl-4 text-xs">
-                  {[
-                    { label: "Order placed", done: true },
-                    {
-                      label: "Payment confirmed",
-                      done: selected.paymentStatus === "paid",
-                    },
-                    {
-                      label: "Shipped by seller",
-                      done: ["shipped", "delivered"].includes(
-                        selected.orderStatus
-                      ),
-                    },
-                    {
-                      label: selected.deliveredAt
-                        ? `Delivered · ${selected.deliveredAt}`
-                        : "Delivered",
-                      done: selected.orderStatus === "delivered",
-                    },
-                  ].map((step, index) => (
-                    <li key={step.label} className="relative">
-                      <span
-                        className={cn(
-                          "absolute -left-[21px] top-0.5 flex size-3 items-center justify-center rounded-full border-2",
-                          step.done
-                            ? "border-primary bg-primary"
-                            : "border-border bg-card"
-                        )}
-                      />
-                      <p
-                        className={cn(
-                          "font-medium",
-                          step.done ? "text-foreground" : "text-muted-foreground"
-                        )}
-                      >
-                        {index + 1}. {step.label}
-                      </p>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                {selected.orderStatus === "shipped" ? (
-                  <Button
-                    disabled={deliveringId === selected.id}
-                    onClick={() => void handleMarkDelivered(selected)}
-                  >
-                    {deliveringId === selected.id ? (
-                      <Loader2
-                        className="size-4 animate-spin"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <PackageCheck className="size-4" aria-hidden="true" />
-                    )}
-                    {deliveringId === selected.id
-                      ? "Confirming…"
-                      : "Mark as delivered"}
-                  </Button>
-                ) : null}
-                {selected.orderStatus === "delivered" && !selected.reviewed ? (
-                  <LeaveReviewButton orderId={selected.id} />
-                ) : null}
-                {selected.paymentStatus === "paid" ? (
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      setNotice({
-                        tone: "info",
-                        text: `Receipt download for "${selected.orderNumber}" is not connected yet.`,
-                      })
-                    }
-                  >
-                    <ReceiptText className="size-4" aria-hidden="true" />
-                    Download receipt
-                  </Button>
-                ) : null}
-                <Button variant="outline" onClick={() => setSelected(null)}>
-                  Close
-                </Button>
-              </div>
-            </div>
-          </aside>
-        </div>
-      ) : null}
     </main>
   )
 }

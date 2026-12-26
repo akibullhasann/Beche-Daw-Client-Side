@@ -20,7 +20,9 @@ import {
   UserRound,
   X,
 } from "lucide-react"
+import { toast } from "sonner"
 
+import { Pagination } from "@/components/pagination"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -33,8 +35,11 @@ import {
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
+import { RefundLabel } from "@/components/orders/order-status"
 import { UserAvatar } from "@/components/user-avatar"
+import { usePagination } from "@/hooks/use-pagination"
 import { authClient } from "@/lib/auth-client"
+import { confirmDelivery, type RefundStatus } from "@/lib/orders"
 import { cn } from "@/lib/utils"
 
 type Role = "user" | "seller" | "admin"
@@ -56,6 +61,7 @@ type ApiSale = {
   orderStatus?: string
   paymentStatus?: string
   createdAt?: string
+  refundStatus?: RefundStatus
 }
 
 type Sale = {
@@ -69,6 +75,7 @@ type Sale = {
   paymentStatus: PaymentStatus
   placedAt: string
   placedOrder: number
+  refundStatus?: RefundStatus
 }
 
 const ORDER_STATUSES: OrderStatus[] = [
@@ -109,6 +116,7 @@ function toSale(item: ApiSale): Sale {
       : "pending",
     placedAt: formatDate(item.createdAt ?? ""),
     placedOrder: Date.parse(item.createdAt ?? "") || 0,
+    refundStatus: item.refundStatus,
   }
 }
 
@@ -192,8 +200,8 @@ export default function MySalesPage() {
   const [statusFilter, setStatusFilter] = React.useState<"all" | OrderStatus>("all")
   const [query, setQuery] = React.useState("")
   const [sort, setSort] = React.useState<"newest" | "amount_desc" | "amount_asc">("newest")
+  const paginate = usePagination(`${query}|${statusFilter}|${sort}`)
   const [selected, setSelected] = React.useState<Sale | null>(null)
-  const [notice, setNotice] = React.useState<string | null>(null)
 
   React.useEffect(() => {
     if (role !== "seller") return
@@ -281,6 +289,7 @@ export default function MySalesPage() {
       return b.placedOrder - a.placedOrder
     })
   }, [sales, statusFilter, query, sort])
+  const { pageItems, paging } = paginate(visibleSales)
 
   function clearFilters() {
     setStatusFilter("all")
@@ -310,7 +319,6 @@ export default function MySalesPage() {
 
   async function markShipped(sale: Sale) {
     setSavingId(sale.id)
-    setNotice(null)
     try {
       const response = await fetch(
         `/api/orders/${encodeURIComponent(sale.id)}/ship`,
@@ -328,10 +336,30 @@ export default function MySalesPage() {
       setSelected((prev) =>
         prev?.id === sale.id ? { ...prev, orderStatus: "shipped" } : prev
       )
-      setNotice(`${sale.orderNumber} marked as shipped and saved to MongoDB.`)
+      toast.success(`${sale.orderNumber} marked as shipped.`)
     } catch (error) {
-      setNotice(
+      toast.error(
         error instanceof Error ? error.message : "Could not mark the order as shipped."
+      )
+    } finally {
+      setSavingId(null)
+    }
+  }
+
+  async function markDelivered(sale: Sale) {
+    setSavingId(sale.id)
+    try {
+      const updated = toSale(await confirmDelivery(sale.id))
+      setSales((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
+      )
+      setSelected((prev) => (prev?.id === updated.id ? updated : prev))
+      toast.success(`${sale.orderNumber} marked as delivered.`)
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Could not mark the order as delivered."
       )
     } finally {
       setSavingId(null)
@@ -438,17 +466,6 @@ export default function MySalesPage() {
         <div className="mt-6 flex items-start gap-3 rounded-xl border border-[#D89A1E]/30 bg-[#FDF5E3] px-4 py-3 text-sm text-[#9A6B08]">
           <Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <p>Your seller account is pending admin approval.</p>
-        </div>
-      )}
-
-      {notice && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="mt-4 flex items-start gap-3 rounded-xl border border-primary/20 bg-brand-soft px-4 py-3 text-sm text-primary"
-        >
-          <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>{notice}</span>
         </div>
       )}
 
@@ -624,7 +641,7 @@ export default function MySalesPage() {
                 </tr>
               </thead>
               <tbody>
-                {visibleSales.map((sale) => (
+                {pageItems.map((sale) => (
                   <tr
                     key={sale.id}
                     className="border-b border-border transition-colors last:border-0 hover:bg-muted/20"
@@ -655,6 +672,7 @@ export default function MySalesPage() {
                     </td>
                     <td className="px-4 py-3.5">
                       <OrderStatusBadge status={sale.orderStatus} />
+                      <RefundLabel status={sale.refundStatus} />
                     </td>
                     <td className="py-3.5 pr-5 pl-4">
                       <div className="flex items-center justify-end gap-2">
@@ -667,7 +685,8 @@ export default function MySalesPage() {
                           Details
                         </Button>
                         {sale.orderStatus === "confirmed" &&
-                          sale.paymentStatus === "paid" && (
+                          sale.paymentStatus === "paid" &&
+                          sale.refundStatus !== "requested" && (
                             <Button
                               size="sm"
                               className="h-8 px-2.5 text-xs"
@@ -679,9 +698,15 @@ export default function MySalesPage() {
                             </Button>
                           )}
                         {sale.orderStatus === "shipped" && (
-                          <span className="text-xs text-muted-foreground">
-                            Waiting for buyer
-                          </span>
+                          <Button
+                            size="sm"
+                            className="h-8 px-2.5 text-xs"
+                            disabled={savingId === sale.id}
+                            onClick={() => void markDelivered(sale)}
+                          >
+                            <PackageCheck className="size-3.5" aria-hidden="true" />
+                            {savingId === sale.id ? "Saving…" : "Mark delivered"}
+                          </Button>
                         )}
                       </div>
                     </td>
@@ -692,6 +717,7 @@ export default function MySalesPage() {
           </div>
         </Card>
       )}
+      <Pagination {...paging} />
 
       {/* Order details drawer */}
       {selected && (
@@ -729,6 +755,7 @@ export default function MySalesPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <OrderStatusBadge status={selected.orderStatus} />
                 <PaymentStatusLabel status={selected.paymentStatus} />
+                <RefundLabel status={selected.refundStatus} />
               </div>
 
               <Card>
@@ -817,7 +844,8 @@ export default function MySalesPage() {
 
               <div className="flex flex-col gap-2">
                 {selected.orderStatus === "confirmed" &&
-                  selected.paymentStatus === "paid" && (
+                  selected.paymentStatus === "paid" &&
+                  selected.refundStatus !== "requested" && (
                     <Button
                       disabled={savingId === selected.id}
                       onClick={() => void markShipped(selected)}
@@ -826,6 +854,15 @@ export default function MySalesPage() {
                       {savingId === selected.id ? "Saving…" : "Mark as shipped"}
                     </Button>
                   )}
+                {selected.orderStatus === "shipped" && (
+                  <Button
+                    disabled={savingId === selected.id}
+                    onClick={() => void markDelivered(selected)}
+                  >
+                    <PackageCheck className="size-4" aria-hidden="true" />
+                    {savingId === selected.id ? "Saving…" : "Mark as delivered"}
+                  </Button>
+                )}
                 <Button variant="outline" onClick={() => setSelected(null)}>
                   Close
                 </Button>

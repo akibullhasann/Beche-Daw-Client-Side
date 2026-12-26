@@ -8,8 +8,11 @@ import { StatusNotice } from "@/components/status-notice"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { categoryLabel } from "@/lib/categories"
-import { loadListings } from "@/lib/listings"
+import { searchListings } from "@/lib/listings"
 import { loadPublic } from "@/lib/load-public"
+
+// How many featured listings the home page shows.
+const FEATURED_LIMIT = "8"
 
 const GRID = "grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4"
 
@@ -44,11 +47,13 @@ export function FeaturedListings() {
 }
 
 async function FeaturedGrid() {
-  const [listings, categories] = await Promise.all([
-    loadListings(),
+  // Admins choose these with the Feature button in Manage Listings.
+  const [result, categories] = await Promise.all([
+    searchListings({ isFeatured: "true", limit: FEATURED_LIMIT }),
     loadPublic<Category[]>("/categories"),
   ])
-  if (!listings) {
+  const featured = result?.data
+  if (!featured) {
     return (
       <StatusNotice tone="error">
         Could not load listings. Please try again.
@@ -56,8 +61,6 @@ async function FeaturedGrid() {
     )
   }
 
-  // Admins choose these with the Feature button in Manage Listings.
-  const featured = listings.filter((listing) => listing.isFeatured).slice(0, 8)
   if (featured.length === 0) {
     return <StatusNotice>No featured listings yet.</StatusNotice>
   }

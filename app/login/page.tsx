@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   ShoppingBag,
 } from "lucide-react"
+import { toast } from "sonner"
 
 import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
@@ -62,10 +63,15 @@ export default function LoginPage() {
       })
 
       if (error) {
-        setFormError("Invalid email or password")
+        setFormError(
+          error.code === "BANNED_USER" && error.message
+            ? error.message
+            : "Invalid email or password"
+        )
         return
       }
 
+      toast.success("You are logged in.")
       router.replace("/")
       router.refresh()
     } catch {

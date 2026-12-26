@@ -105,7 +105,7 @@ export function Navbar() {
           </span>
         </Link>
 
-        <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Primary" className="hidden items-center gap-1 xl:flex">
           {navLinks.map((link) => {
             const active = pathname === link.href
             return (
@@ -134,7 +134,7 @@ export function Navbar() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search products..."
-              className="h-9 w-48 rounded-lg border border-input bg-background pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground transition-[width,box-shadow] outline-none focus:w-64 focus:border-ring focus:ring-3 focus:ring-ring/15 lg:w-56"
+              className="h-9 w-48 rounded-lg border border-input bg-background pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground transition-[width,box-shadow] outline-none focus:border-ring focus:ring-3 focus:ring-ring/15 lg:w-56"
             />
           </form>
 
@@ -175,7 +175,7 @@ export function Navbar() {
                   </div>
                   <div className="py-1">
                     <MenuLink href="/dashboard" icon={<LayoutDashboard className="size-4" />}>Dashboard</MenuLink>
-                    {showMyListings && <MenuLink href="/dashboard/seller/listings" icon={<Package className="size-4" />}>My Listings</MenuLink>}
+                    {showMyListings && <MenuLink href="/dashboard/seller/my-listings" icon={<Package className="size-4" />}>My Listings</MenuLink>}
                     {showMyOrders && <MenuLink href={role === "seller" ? "/dashboard/seller/purchases" : "/dashboard/user/orders"} icon={<ListOrdered className="size-4" />}>My Orders</MenuLink>}
                     <MenuLink href={getProfileHref(role)} icon={<Settings className="size-4" />}>Profile Settings</MenuLink>
                   </div>
@@ -200,7 +200,7 @@ export function Navbar() {
 
         <button
           type="button"
-          className="inline-flex size-9 items-center justify-center rounded-lg border border-border text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+          className="inline-flex size-9 items-center justify-center rounded-lg border border-border text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring xl:hidden"
           aria-label={mobileOpen ? "Close menu" : "Open menu"}
           aria-expanded={mobileOpen}
           aria-controls="mobile-nav"
@@ -211,9 +211,10 @@ export function Navbar() {
       </div>
 
       {mobileOpen && (
-        <div id="mobile-nav" className="border-t border-border bg-background md:hidden">
+        <div id="mobile-nav" className="border-t border-border bg-background xl:hidden">
           <div className="space-y-4 px-4 py-4 sm:px-6">
-            <form role="search" onSubmit={submitSearch} className="relative">
+            {/* Wider screens already show the search and the account menu in the top bar. */}
+            <form role="search" onSubmit={submitSearch} className="relative md:hidden">
               <label htmlFor="mobile-search" className="sr-only">Search pre-owned products</label>
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <input
@@ -233,6 +234,7 @@ export function Navbar() {
                   <Link
                     key={link.href}
                     href={link.href}
+                    onClick={closeMenus}
                     className={cn(
                       "rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                       active ? "bg-brand-soft text-primary" : "text-foreground hover:bg-muted"
@@ -244,7 +246,7 @@ export function Navbar() {
               })}
             </nav>
 
-            <div className="border-t border-border pt-4">
+            <div className="border-t border-border pt-4 md:hidden">
               {isPending ? (
                 <Skeleton className="h-10 w-full rounded-lg" />
               ) : !user ? (
@@ -262,7 +264,7 @@ export function Navbar() {
                     </div>
                   </div>
                   <MobileMenuLink href="/dashboard" icon={<LayoutDashboard className="size-4" />}>Dashboard</MobileMenuLink>
-                  {showMyListings && <MobileMenuLink href="/dashboard/seller/listings" icon={<Package className="size-4" />}>My Listings</MobileMenuLink>}
+                  {showMyListings && <MobileMenuLink href="/dashboard/seller/my-listings" icon={<Package className="size-4" />}>My Listings</MobileMenuLink>}
                   {showMyOrders && <MobileMenuLink href={role === "seller" ? "/dashboard/seller/purchases" : "/dashboard/user/orders"} icon={<ShoppingBag className="size-4" />}>My Orders</MobileMenuLink>}
                   <MobileMenuLink href={getProfileHref(role)} icon={<UserRound className="size-4" />}>Profile Settings</MobileMenuLink>
                   <button type="button" onClick={() => void handleLogout()} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted">

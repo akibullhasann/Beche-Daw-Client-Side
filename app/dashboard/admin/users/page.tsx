@@ -10,7 +10,11 @@ import {
   Search,
   ShieldCheck,
 } from "lucide-react"
+import { toast } from "sonner"
 
+import { AccountDetails } from "@/components/account-details"
+import { BanButton } from "@/components/ban-button"
+import { Pagination } from "@/components/pagination"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -23,6 +27,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { UserAvatar } from "@/components/user-avatar"
+import { usePagination } from "@/hooks/use-pagination"
 import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
 
@@ -32,7 +37,8 @@ type UserRow = {
   name: string
   email: string
   role: Role
-  sellerStatus: "pending" | "approved" | "rejected" | null
+  sellerStatus: "pending" | "approved" | "rejected" | "suspended" | null
+  isBanned: boolean
   image?: string | null
   createdAt?: string | null
 }
@@ -48,9 +54,9 @@ export default function AdminUsersPage() {
   const [selectedRoles, setSelectedRoles] = React.useState<Record<string, Role>>({})
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
-  const [notice, setNotice] = React.useState<string | null>(null)
   const [savingId, setSavingId] = React.useState<string | null>(null)
   const [search, setSearch] = React.useState("")
+  const paginate = usePagination(search)
 
   const loadUsers = React.useCallback(async () => {
     try {
@@ -99,33 +105,42 @@ export default function AdminUsersPage() {
     }
   }, [isAdmin])
 
-  async function handleSaveRole(user: UserRow) {
-    const nextRole = selectedRoles[user.id] ?? user.role
-    if (nextRole === user.role) return
-
+  // Saves one change (role or ban) and shows the message.
+  async function updateUser(
+    user: UserRow,
+    body: { role: Role } | { isBanned: boolean },
+    message: string
+  ) {
     setSavingId(user.id)
-    setNotice(null)
     setError(null)
     try {
       const response = await fetch(`/api/admin/users/${user.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role: nextRole }),
+        body: JSON.stringify(body),
       })
       const payload: { data?: UserRow; error?: string } = await response.json()
       if (!response.ok || !payload.data) {
-        throw new Error(payload.error ?? "Could not update role.")
+        throw new Error(payload.error ?? "Could not update the account.")
       }
       setUsers((prev) => prev.map((u) => (u.id === user.id ? payload.data! : u)))
-      setNotice(
-        `${user.name}: role changed to ${nextRole}` +
-          (nextRole === "seller" ? " (seller status set to pending — review in Manage Sellers)" : "")
-      )
+      toast.success(`${user.name}: ${message}`)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update role.")
+      toast.error(err instanceof Error ? err.message : "Could not update the account.")
     } finally {
       setSavingId(null)
     }
+  }
+
+  function handleSaveRole(user: UserRow) {
+    const nextRole = selectedRoles[user.id] ?? user.role
+    if (nextRole === user.role) return
+    return updateUser(
+      user,
+      { role: nextRole },
+      `role changed to ${nextRole}` +
+        (nextRole === "seller" ? " (seller status set to pending — review in Manage Sellers)" : "")
+    )
   }
 
   if (isPending) {
@@ -171,6 +186,7 @@ export default function AdminUsersPage() {
         (u) => u.name.toLowerCase().includes(query) || u.email.toLowerCase().includes(query)
       )
     : users
+  const { pageItems, paging } = paginate(visibleUsers)
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -188,7 +204,7 @@ export default function AdminUsersPage() {
           </Button>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">Manage Users</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Change account roles. Approve or reject sellers in{" "}
+            Change account roles, or ban and unban accounts. Approve or reject sellers in{" "}
             <Link href="/dashboard/admin/sellers" className="font-medium text-primary underline-offset-4 hover:underline">
               Manage Sellers
             </Link>
@@ -209,11 +225,6 @@ export default function AdminUsersPage() {
         </Button>
       </div>
 
-      {notice && (
-        <p role="status" aria-live="polite" className="mt-4 rounded-lg border border-primary/20 bg-brand-soft px-3.5 py-2.5 text-sm text-primary">
-          {notice}
-        </p>
-      )}
       {error && (
         <div role="alert" className="mt-4 flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-3 text-sm text-destructive">
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -257,11 +268,11 @@ export default function AdminUsersPage() {
                     <th className="py-3 pr-4">User</th>
                     <th className="px-4 py-3">Current role</th>
                     <th className="px-4 py-3">Seller status</th>
-                    <th className="py-3 pl-4 text-right">Change role</th>
+                    <th className="py-3 pl-4 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleUsers.map((user) => {
+                  {pageItems.map((user) => {
                     const selected = selectedRoles[user.id] ?? user.role
                     const dirty = selected !== user.role
                     const saving = savingId === user.id
@@ -278,6 +289,9 @@ export default function AdminUsersPage() {
                         </td>
                         <td className="px-4 py-3">
                           <Badge variant="secondary" className="capitalize">{user.role}</Badge>
+                          {user.isBanned && (
+                            <Badge variant="destructive" className="ml-1.5">Banned</Badge>
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           {user.role === "seller" ? (
@@ -286,7 +300,7 @@ export default function AdminUsersPage() {
                               className={cn(
                                 "capitalize",
                                 user.sellerStatus === "approved" && "border-primary text-primary",
-                                user.sellerStatus === "rejected" && "border-destructive text-destructive",
+                                (user.sellerStatus === "rejected" || user.sellerStatus === "suspended") && "border-destructive text-destructive",
                                 (user.sellerStatus ?? "pending") === "pending" && "border-chart-4 text-chart-4"
                               )}
                             >
@@ -298,6 +312,7 @@ export default function AdminUsersPage() {
                         </td>
                         <td className="py-3 pl-4">
                           <div className="flex items-center justify-end gap-2">
+                            <AccountDetails account={user} show="orders" />
                             <select
                               aria-label={`Role for ${user.name}`}
                               value={selected}
@@ -319,6 +334,19 @@ export default function AdminUsersPage() {
                             <Button size="sm" disabled={!dirty || saving} onClick={() => void handleSaveRole(user)}>
                               {saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : "Save"}
                             </Button>
+                            {(user.role !== "admin" || user.isBanned) && (
+                              <BanButton
+                                isBanned={user.isBanned}
+                                disabled={saving}
+                                onClick={() =>
+                                  void updateUser(
+                                    user,
+                                    { isBanned: !user.isBanned },
+                                    user.isBanned ? "unbanned." : "banned and logged out."
+                                  )
+                                }
+                              />
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -328,6 +356,7 @@ export default function AdminUsersPage() {
               </table>
             </div>
           )}
+          <Pagination {...paging} />
         </CardContent>
       </Card>
     </main>

@@ -4,6 +4,7 @@ import Image from "next/image"
 import Link from "next/link"
 import * as React from "react"
 import { ImageOff, RefreshCw, Search, ShieldCheck, Star } from "lucide-react"
+import { toast } from "sonner"
 
 import { DashboardPageHeader } from "@/components/dashboard-page-header"
 import {
@@ -11,6 +12,7 @@ import {
   toListingStatus,
   type ListingStatus,
 } from "@/components/listings/listing-status"
+import { Pagination } from "@/components/pagination"
 import { StatusNotice, type NoticeTone } from "@/components/status-notice"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -23,6 +25,7 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
+import { usePagination } from "@/hooks/use-pagination"
 import { authClient } from "@/lib/auth-client"
 import { categoryLabel } from "@/lib/categories"
 import { formatPrice } from "@/lib/orders"
@@ -91,6 +94,7 @@ export default function AdminListingsPage() {
   const [search, setSearch] = React.useState("")
   const [filter, setFilter] = React.useState<Filter>("pending")
   const [sort, setSort] = React.useState<Sort>("newest")
+  const paginate = usePagination(`${search}|${filter}|${sort}`)
 
   // Runs when the page opens, and again when Refresh changes reloadKey.
   React.useEffect(() => {
@@ -164,15 +168,11 @@ export default function AdminListingsPage() {
             : item
         )
       )
-      setNotice({ tone: "success", text: `${listing.title}: ${message}` })
+      toast.success(`${listing.title}: ${message}`)
     } catch (error) {
-      setNotice({
-        tone: "error",
-        text:
-          error instanceof Error
-            ? error.message
-            : "Could not update the listing.",
-      })
+      toast.error(
+        error instanceof Error ? error.message : "Could not update the listing."
+      )
     } finally {
       setSavingId(null)
     }
@@ -225,6 +225,7 @@ export default function AdminListingsPage() {
           ? a.price - b.price
           : b.price - a.price
     )
+  const { pageItems, paging } = paginate(visible)
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -345,7 +346,7 @@ export default function AdminListingsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.map((listing) => {
+                  {pageItems.map((listing) => {
                     const saving = savingId === listing._id
                     const isLive = listing.status === "approved"
                     return (
@@ -491,6 +492,7 @@ export default function AdminListingsPage() {
               </table>
             </div>
           )}
+          <Pagination {...paging} />
         </CardContent>
       </Card>
     </main>

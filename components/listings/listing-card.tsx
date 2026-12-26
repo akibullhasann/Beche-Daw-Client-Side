@@ -6,6 +6,7 @@ import { AddToCartButton } from "@/components/cart/add-to-cart-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { WishlistButton } from "@/components/wishlist/wishlist-button"
 import type { Listing } from "@/lib/listings"
 import { formatPrice } from "@/lib/orders"
 
@@ -34,6 +35,10 @@ export function ListingCard({
         >
           {listing.condition}
         </Badge>
+        <WishlistButton
+          listingId={listing._id}
+          className="absolute top-3 right-3 flex flex-col items-end"
+        />
       </div>
       <CardContent className="flex flex-1 flex-col gap-2">
         <p className="text-xs text-muted-foreground">{category}</p>

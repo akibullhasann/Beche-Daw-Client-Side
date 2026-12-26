@@ -1,8 +1,9 @@
+import type { ReactNode } from "react"
 import type { LucideIcon } from "lucide-react"
 
 import { Card, CardContent } from "@/components/ui/card"
 
-// Icon, title and short text. Used by "How it works" and "Why choose".
+// Icon, title and short text. Used by the home, About and Contact pages.
 export function InfoCard({
   icon: Icon,
   title,
@@ -10,7 +11,7 @@ export function InfoCard({
 }: {
   icon: LucideIcon
   title: string
-  text: string
+  text: ReactNode
 }) {
   return (
     <Card className="h-full">

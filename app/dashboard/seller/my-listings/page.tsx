@@ -15,14 +15,15 @@ import {
   LayoutList,
   MapPin,
   Package,
-  Pencil,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
-  Trash2,
 } from "lucide-react"
+import { toast } from "sonner"
 
+import { ListingActions } from "@/components/listings/listing-actions"
+import { Pagination } from "@/components/pagination"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -34,6 +35,7 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
+import { usePagination } from "@/hooks/use-pagination"
 import { authClient } from "@/lib/auth-client"
 import { categoryLabel } from "@/lib/categories"
 import { cn } from "@/lib/utils"
@@ -48,6 +50,7 @@ type ApiListing = {
   images?: string[]
   price: number
   categoryId?: string
+  categoryName?: string
   condition?: string
   location: string
   status?: string
@@ -129,7 +132,7 @@ function toListing(item: ApiListing): Listing {
     id: String(item._id),
     title: item.title,
     image: item.images?.[0],
-    category: categoryLabel(item.categoryId),
+    category: item.categoryName ?? categoryLabel(item.categoryId),
     condition: CONDITION_LABELS[item.condition ?? ""] ?? "Pre-owned",
     price: Number(item.price) || 0,
     location: item.location || "Location not set",
@@ -193,7 +196,7 @@ export default function MyListingsPage() {
   const [query, setQuery] = React.useState("")
   const [sort, setSort] = React.useState<"newest" | "price_asc" | "price_desc" | "popular">("newest")
   const [view, setView] = React.useState<"grid" | "table">("grid")
-  const [notice, setNotice] = React.useState<string | null>(null)
+  const paginate = usePagination(`${query}|${statusFilter}|${sort}`)
 
   React.useEffect(() => {
     if (role !== "seller") return
@@ -251,6 +254,24 @@ export default function MyListingsPage() {
     }
   }
 
+  async function handleDelete(listing: Listing) {
+    try {
+      const response = await fetch(`/api/listings/${listing.id}`, {
+        method: "DELETE",
+      })
+      const payload: { error?: string } = await response.json()
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Could not delete the listing.")
+      }
+      setListings((prev) => prev.filter((item) => item.id !== listing.id))
+      toast.success(`${listing.title}: deleted.`)
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not delete the listing."
+      )
+    }
+  }
+
   const counts = React.useMemo(
     () => ({
       all: listings.length,
@@ -281,6 +302,7 @@ export default function MyListingsPage() {
       return b.createdOrder - a.createdOrder
     })
   }, [listings, statusFilter, query, sort])
+  const { pageItems, paging } = paginate(visibleListings)
 
   function clearFilters() {
     setStatusFilter("all")
@@ -374,17 +396,6 @@ export default function MyListingsPage() {
           <p>
             Your seller account is pending admin approval. Listing creation is available after approval.
           </p>
-        </div>
-      )}
-
-      {notice && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="mt-4 flex items-start gap-3 rounded-xl border border-primary/20 bg-brand-soft px-4 py-3 text-sm text-primary"
-        >
-          <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>{notice}</span>
         </div>
       )}
 
@@ -597,7 +608,7 @@ export default function MyListingsPage() {
             </Card>
           ) : view === "grid" ? (
             <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {visibleListings.map((listing) => (
+              {pageItems.map((listing) => (
                 <Card
                   key={listing.id}
                   className="group overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
@@ -654,30 +665,13 @@ export default function MyListingsPage() {
 
                     <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
                       <span className="text-[11px] text-muted-foreground">Added {listing.createdAt}</span>
-                      <div className="flex items-center gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 px-2.5 text-xs"
-                          onClick={() =>
-                            setNotice(`Edit for "${listing.title}" is not connected yet.`)
-                          }
-                        >
-                          <Pencil className="size-3.5" aria-hidden="true" />
-                          Edit
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 px-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          aria-label={`Delete ${listing.title}`}
-                          onClick={() =>
-                            setNotice(`Delete for "${listing.title}" is not connected yet.`)
-                          }
-                        >
-                          <Trash2 className="size-3.5" aria-hidden="true" />
-                        </Button>
-                      </div>
+                      {listing.status !== "sold" && (
+                        <ListingActions
+                          id={listing.id}
+                          title={listing.title}
+                          onDelete={() => handleDelete(listing)}
+                        />
+                      )}
                     </div>
                   </CardContent>
                 </Card>
@@ -698,7 +692,7 @@ export default function MyListingsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {visibleListings.map((listing) => (
+                    {pageItems.map((listing) => (
                       <tr key={listing.id} className="border-b border-border last:border-0 hover:bg-muted/20">
                         <td className="py-3 pr-4 pl-5">
                           <div className="flex items-center gap-3">
@@ -735,30 +729,13 @@ export default function MyListingsPage() {
                         <td className="px-4 py-3 text-muted-foreground">{listing.views}</td>
                         <td className="px-4 py-3 text-muted-foreground">{listing.createdAt}</td>
                         <td className="py-3 pr-5 pl-4">
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 px-2.5 text-xs"
-                              onClick={() =>
-                                setNotice(`Edit for "${listing.title}" is not connected yet.`)
-                              }
-                            >
-                              <Pencil className="size-3.5" aria-hidden="true" />
-                              Edit
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 px-2 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              aria-label={`Delete ${listing.title}`}
-                              onClick={() =>
-                                setNotice(`Delete for "${listing.title}" is not connected yet.`)
-                              }
-                            >
-                              <Trash2 className="size-3.5" aria-hidden="true" />
-                            </Button>
-                          </div>
+                          {listing.status !== "sold" && (
+                            <ListingActions
+                              id={listing.id}
+                              title={listing.title}
+                              onDelete={() => handleDelete(listing)}
+                            />
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -767,6 +744,7 @@ export default function MyListingsPage() {
               </div>
             </Card>
           )}
+          <Pagination {...paging} />
         </>
       )}
     </main>

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { toast } from "sonner"
 
 import { StarRating } from "@/components/star-rating"
 import { StatusNotice } from "@/components/status-notice"
@@ -38,6 +39,7 @@ export function ReviewForm({
       if (!response.ok) {
         throw new Error(payload.error ?? "Could not save your review.")
       }
+      toast.success("Review saved.")
       await onSaved()
     } catch (error) {
       setError(

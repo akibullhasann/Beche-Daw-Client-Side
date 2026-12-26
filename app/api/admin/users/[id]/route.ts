@@ -2,13 +2,33 @@ import {
   ASSIGNABLE_ROLES,
   SELLER_STATUSES,
   getSessionUser,
+  setSellerSuspended,
+  setUserBanned,
   updateSellerStatus,
   updateUserRole,
   type AssignableRole,
   type SellerStatus,
 } from "@/lib/admin-users"
+import { forwardToExpress } from "@/lib/forward-to-express"
 
 export const runtime = "nodejs"
+
+// Loads one account's orders, listings and sales; the API checks for an admin.
+export async function GET(
+  _request: Request,
+  ctx: RouteContext<"/api/admin/users/[id]">
+) {
+  const { id } = await ctx.params
+  try {
+    return await forwardToExpress(`/admin/users/${encodeURIComponent(id)}`)
+  } catch (error) {
+    console.error("Could not reach admin users API", error)
+    return Response.json(
+      { error: "Could not load the details. Please try again." },
+      { status: 502 }
+    )
+  }
+}
 
 export async function PATCH(
   request: Request,
@@ -21,11 +41,43 @@ export async function PATCH(
   }
 
   const { id } = await ctx.params
-  let body: { role?: unknown; sellerStatus?: unknown }
+  let body: {
+    role?: unknown
+    sellerStatus?: unknown
+    isBanned?: unknown
+    isSuspended?: unknown
+  }
   try {
     body = await request.json()
   } catch {
     return Response.json({ error: "Invalid request body." }, { status: 400 })
+  }
+
+  // Ban or unban a user, or suspend or unsuspend a seller.
+  const { isBanned, isSuspended } = body
+  if (typeof isBanned === "boolean" || typeof isSuspended === "boolean") {
+    try {
+      const updated =
+        typeof isBanned === "boolean"
+          ? await setUserBanned(id, isBanned)
+          : await setSellerSuspended(id, isSuspended === true)
+      if (!updated) {
+        return Response.json(
+          {
+            error:
+              "Not allowed. Admins cannot be banned, and only approved sellers can be suspended.",
+          },
+          { status: 409 }
+        )
+      }
+      return Response.json({ data: updated })
+    } catch (error) {
+      console.error("Could not ban or suspend the account", error)
+      return Response.json(
+        { error: "Could not update the account. Please try again." },
+        { status: 500 }
+      )
+    }
   }
 
   // Admin can either change role OR approve/reject a seller.

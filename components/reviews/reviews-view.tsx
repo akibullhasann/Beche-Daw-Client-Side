@@ -2,6 +2,7 @@
 
 import * as React from "react"
 
+import { Pagination } from "@/components/pagination"
 import { ReviewForm } from "@/components/reviews/review-form"
 import { StarRating } from "@/components/star-rating"
 import { StatusNotice } from "@/components/status-notice"
@@ -14,6 +15,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { usePagination } from "@/hooks/use-pagination"
 import {
   formatOrderDate,
   toOrderView,
@@ -42,6 +44,7 @@ export function ReviewsView({ orderId }: { orderId?: string }) {
   const [orders, setOrders] = React.useState<OrderView[]>([])
   const [reviews, setReviews] = React.useState<Review[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
+  const { pageItems, paging } = usePagination()(reviews ?? [])
 
   const load = React.useCallback(
     () =>
@@ -121,7 +124,7 @@ export function ReviewsView({ orderId }: { orderId?: string }) {
             </CardContent>
           </Card>
         ) : (
-          reviews.map((review) => {
+          pageItems.map((review) => {
             const order = orders.find((item) => item.id === review.orderId)
             return (
               <Card key={review._id}>
@@ -144,6 +147,7 @@ export function ReviewsView({ orderId }: { orderId?: string }) {
             )
           })
         )}
+        <Pagination {...paging} />
       </section>
     </>
   )

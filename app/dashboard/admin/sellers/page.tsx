@@ -11,7 +11,11 @@ import {
   ShieldCheck,
   Store,
 } from "lucide-react"
+import { toast } from "sonner"
 
+import { AccountDetails } from "@/components/account-details"
+import { BanButton } from "@/components/ban-button"
+import { Pagination } from "@/components/pagination"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -24,17 +28,19 @@ import {
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { UserAvatar } from "@/components/user-avatar"
+import { usePagination } from "@/hooks/use-pagination"
 import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
 
 type Role = "user" | "seller" | "admin"
-type SellerStatus = "pending" | "approved" | "rejected"
+type SellerStatus = "pending" | "approved" | "rejected" | "suspended"
 type UserRow = {
   id: string
   name: string
   email: string
   role: Role
   sellerStatus: SellerStatus | null
+  isBanned: boolean
   image?: string | null
   createdAt?: string | null
   businessName?: string
@@ -48,6 +54,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "pending", label: "Pending" },
   { value: "approved", label: "Approved" },
   { value: "rejected", label: "Rejected" },
+  { value: "suspended", label: "Suspended" },
   { value: "all", label: "All sellers" },
 ]
 
@@ -59,10 +66,10 @@ export default function AdminSellersPage() {
   const [users, setUsers] = React.useState<UserRow[]>([])
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
-  const [notice, setNotice] = React.useState<string | null>(null)
   const [savingId, setSavingId] = React.useState<string | null>(null)
   const [search, setSearch] = React.useState("")
   const [filter, setFilter] = React.useState<Filter>("pending")
+  const paginate = usePagination(`${search}|${filter}`)
 
   const loadUsers = React.useCallback(async () => {
     try {
@@ -107,24 +114,28 @@ export default function AdminSellersPage() {
     }
   }, [isAdmin])
 
-  async function handleSellerStatus(user: UserRow, sellerStatus: SellerStatus) {
+  // Saves one change (review, suspend or ban) and shows the message.
+  async function updateSeller(
+    user: UserRow,
+    body: { sellerStatus: SellerStatus } | { isSuspended: boolean } | { isBanned: boolean },
+    message: string
+  ) {
     setSavingId(user.id)
-    setNotice(null)
     setError(null)
     try {
       const response = await fetch(`/api/admin/users/${user.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sellerStatus }),
+        body: JSON.stringify(body),
       })
       const payload: { data?: UserRow; error?: string } = await response.json()
       if (!response.ok || !payload.data) {
         throw new Error(payload.error ?? "Could not update seller status.")
       }
       setUsers((prev) => prev.map((u) => (u.id === user.id ? payload.data! : u)))
-      setNotice(`${user.name}: seller ${sellerStatus}.`)
+      toast.success(`${user.name}: ${message}`)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update seller status.")
+      toast.error(err instanceof Error ? err.message : "Could not update seller status.")
     } finally {
       setSavingId(null)
     }
@@ -175,6 +186,7 @@ export default function AdminSellersPage() {
     pending: sellers.filter((s) => (s.sellerStatus ?? "pending") === "pending").length,
     approved: sellers.filter((s) => s.sellerStatus === "approved").length,
     rejected: sellers.filter((s) => s.sellerStatus === "rejected").length,
+    suspended: sellers.filter((s) => s.sellerStatus === "suspended").length,
   }
 
   const query = search.trim().toLowerCase()
@@ -184,6 +196,7 @@ export default function AdminSellersPage() {
     if (!query) return true
     return seller.name.toLowerCase().includes(query) || seller.email.toLowerCase().includes(query)
   })
+  const { pageItems, paging } = paginate(visible)
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -206,7 +219,7 @@ export default function AdminSellersPage() {
             <div>
               <h1 className="text-2xl font-semibold tracking-tight text-foreground">Manage Sellers</h1>
               <p className="mt-1 text-sm text-muted-foreground">
-                Review seller accounts and approve or reject them.
+                Approve, reject, suspend or ban seller accounts.
               </p>
             </div>
           </div>
@@ -225,11 +238,6 @@ export default function AdminSellersPage() {
         </Button>
       </div>
 
-      {notice && (
-        <p role="status" aria-live="polite" className="mt-4 rounded-lg border border-primary/20 bg-brand-soft px-3.5 py-2.5 text-sm text-primary">
-          {notice}
-        </p>
-      )}
       {error && (
         <div role="alert" className="mt-4 flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-3 text-sm text-destructive">
           <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -300,7 +308,7 @@ export default function AdminSellersPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.map((seller) => {
+                  {pageItems.map((seller) => {
                     const status = (seller.sellerStatus ?? "pending") as SellerStatus
                     const saving = savingId === seller.id
                     return (
@@ -330,35 +338,66 @@ export default function AdminSellersPage() {
                             className={cn(
                               "capitalize",
                               status === "approved" && "border-primary text-primary",
-                              status === "rejected" && "border-destructive text-destructive",
+                              (status === "rejected" || status === "suspended") && "border-destructive text-destructive",
                               status === "pending" && "border-chart-4 text-chart-4"
                             )}
                           >
                             {status}
                           </Badge>
+                          {seller.isBanned && (
+                            <Badge variant="destructive" className="ml-1.5">Banned</Badge>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-muted-foreground">
                           {seller.createdAt ? new Date(seller.createdAt).toLocaleDateString("en-GB") : "—"}
                         </td>
                         <td className="py-3 pl-4">
                           <div className="flex items-center justify-end gap-2">
-                            {status !== "approved" && (
-                              <Button size="sm" disabled={saving} onClick={() => void handleSellerStatus(seller, "approved")}>
+                            <AccountDetails account={seller} show="sales" />
+                            {(status === "pending" || status === "rejected") && (
+                              <Button size="sm" disabled={saving} onClick={() => void updateSeller(seller, { sellerStatus: "approved" }, "seller approved.")}>
                                 {saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : "Approve"}
                               </Button>
                             )}
-                            {status !== "rejected" && (
+                            {(status === "pending" || status === "approved") && (
                               <Button
                                 size="sm"
                                 variant={status === "approved" ? "outline" : "ghost"}
                                 disabled={saving}
-                                onClick={() => void handleSellerStatus(seller, "rejected")}
+                                onClick={() => void updateSeller(seller, { sellerStatus: "rejected" }, "seller rejected.")}
                               >
                                 Reject
                               </Button>
                             )}
+                            {(status === "approved" || status === "suspended") && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={saving}
+                                onClick={() =>
+                                  void updateSeller(
+                                    seller,
+                                    { isSuspended: status === "approved" },
+                                    status === "approved" ? "seller suspended." : "seller approved again."
+                                  )
+                                }
+                              >
+                                {status === "approved" ? "Suspend" : "Unsuspend"}
+                              </Button>
+                            )}
+                            <BanButton
+                              isBanned={seller.isBanned}
+                              disabled={saving}
+                              onClick={() =>
+                                void updateSeller(
+                                  seller,
+                                  { isBanned: !seller.isBanned },
+                                  seller.isBanned ? "unbanned." : "banned and logged out."
+                                )
+                              }
+                            />
                             {status === "approved" && <span className="text-xs text-muted-foreground">Can create listings</span>}
-                            {status === "rejected" && <span className="text-xs text-muted-foreground">Blocked from selling</span>}
+                            {(status === "rejected" || status === "suspended") && <span className="text-xs text-muted-foreground">Blocked from selling</span>}
                           </div>
                         </td>
                       </tr>
@@ -368,6 +407,7 @@ export default function AdminSellersPage() {
               </table>
             </div>
           )}
+          <Pagination {...paging} />
         </CardContent>
       </Card>
     </main>

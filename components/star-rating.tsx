@@ -17,7 +17,9 @@ export function StarRating({
         aria-hidden="true"
         className={cn(
           onChange ? "size-6" : "size-4",
-          value <= rating ? "fill-[#D89A1E] text-[#D89A1E]" : "text-border"
+          value <= Math.round(rating)
+            ? "fill-[#D89A1E] text-[#D89A1E]"
+            : "text-border"
         )}
       />
     )

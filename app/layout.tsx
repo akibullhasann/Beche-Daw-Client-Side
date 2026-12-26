@@ -3,9 +3,13 @@ import { Plus_Jakarta_Sans } from "next/font/google"
 
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
+import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { AssistantWidget } from "@/components/assistant/assistant-widget"
+import { Footer } from "@/components/footer"
+import { HideOnDashboard } from "@/components/hide-on-dashboard"
 import { Navbar } from "@/components/navbar"
+import { WishlistProvider } from "@/components/wishlist/wishlist-provider"
 import { cn } from "@/lib/utils"
 
 const fontSans = Plus_Jakarta_Sans({
@@ -30,8 +34,21 @@ export default function RootLayout({
         <ThemeProvider>
           <TooltipProvider>
             <Navbar />
-            <div className="min-h-[calc(100svh-4rem)]">{children}</div>
+            <WishlistProvider>
+              <div className="min-h-[calc(100svh-4rem)]">{children}</div>
+            </WishlistProvider>
+            <HideOnDashboard>
+              <Footer />
+            </HideOnDashboard>
             <AssistantWidget />
+            {/* 80px keeps the messages below the navbar. */}
+            <Toaster
+              position="top-right"
+              offset={{ top: 80 }}
+              mobileOffset={{ top: 80 }}
+              richColors
+              closeButton
+            />
           </TooltipProvider>
         </ThemeProvider>
       </body>

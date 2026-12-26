@@ -6,6 +6,7 @@ import { RefreshCw, Search } from "lucide-react"
 import { AdminOnly } from "@/components/admin-only"
 import { DashboardPageHeader } from "@/components/dashboard-page-header"
 import { PaymentStatusLabel } from "@/components/orders/order-status"
+import { Pagination } from "@/components/pagination"
 import { StatusNotice } from "@/components/status-notice"
 import { Button } from "@/components/ui/button"
 import {
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
+import { usePagination } from "@/hooks/use-pagination"
 import {
   formatOrderDate,
   formatPrice,
@@ -87,6 +89,7 @@ function AdminTransactionsView() {
   const [reloadKey, setReloadKey] = React.useState(0)
   const [search, setSearch] = React.useState("")
   const [status, setStatus] = React.useState<"all" | PaymentStatus>("all")
+  const paginate = usePagination(`${search}|${status}`)
 
   // Runs when the page opens, and again when Refresh changes reloadKey.
   React.useEffect(() => {
@@ -130,6 +133,7 @@ function AdminTransactionsView() {
         item.sellerName,
       ].some((text) => text.toLowerCase().includes(query))
   )
+  const { pageItems, paging } = paginate(visible)
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -226,7 +230,7 @@ function AdminTransactionsView() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.map((item) => (
+                  {pageItems.map((item) => (
                     <tr
                       key={item._id}
                       className="border-b border-border last:border-0"
@@ -255,6 +259,7 @@ function AdminTransactionsView() {
               </table>
             </div>
           )}
+          <Pagination {...paging} />
         </CardContent>
       </Card>
     </main>

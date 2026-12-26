@@ -11,11 +11,13 @@ import {
 
 import { AddToCartButton } from "@/components/cart/add-to-cart-button"
 import { ListingGallery } from "@/components/listings/listing-gallery"
+import { StarRating } from "@/components/star-rating"
 import { StatusNotice } from "@/components/status-notice"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { UserAvatar } from "@/components/user-avatar"
+import { WishlistButton } from "@/components/wishlist/wishlist-button"
 import { auth } from "@/lib/auth"
 import { categoryLabel } from "@/lib/categories"
 import { loadListing } from "@/lib/listings"
@@ -61,7 +63,9 @@ export default async function ListingDetailsPage({
 
   const category = listing.categoryName ?? categoryLabel(listing.categoryId)
   const postedDate = formatOrderDate(listing.createdAt)
-  const sellerName = listing.seller?.name ?? "Seller"
+  const sellerName =
+    listing.seller?.businessName || listing.seller?.name || "Seller"
+  const sellerRating = listing.sellerRating
   const isOwnListing = session?.user.id === listing.sellerId
 
   const details = [
@@ -142,6 +146,17 @@ export default async function ListingDetailsPage({
                   <p className="truncate font-semibold text-foreground">
                     {sellerName}
                   </p>
+                  {sellerRating ? (
+                    <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                      <StarRating rating={sellerRating.average} />
+                      {sellerRating.average} ({sellerRating.count}{" "}
+                      {sellerRating.count === 1 ? "review" : "reviews"})
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      No ratings yet
+                    </p>
+                  )}
                 </div>
                 {listing.seller?.sellerStatus === "approved" && (
                   <span className="ml-auto flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
@@ -150,12 +165,20 @@ export default async function ListingDetailsPage({
                   </span>
                 )}
               </CardContent>
+              {listing.seller?.businessDescription && (
+                <CardContent className="text-sm break-words whitespace-pre-line text-muted-foreground">
+                  {listing.seller.businessDescription}
+                </CardContent>
+              )}
             </Card>
 
             {isOwnListing ? (
               <StatusNotice>This is your own listing.</StatusNotice>
             ) : (
-              <div className="hidden lg:block">{buyButtons}</div>
+              <>
+                <div className="hidden lg:block">{buyButtons}</div>
+                <WishlistButton listingId={listing._id} withText />
+              </>
             )}
           </div>
         </div>

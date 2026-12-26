@@ -8,7 +8,7 @@ import {
 
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
-import type { OrderStatus, PaymentStatus } from "@/lib/orders"
+import type { OrderStatus, PaymentStatus, RefundStatus } from "@/lib/orders"
 
 export const ORDER_STATUS_FILTERS: {
   value: "all" | OrderStatus
@@ -70,6 +70,14 @@ export function OrderStatusBadge({ status }: { status: OrderStatus }) {
       )}
       {ORDER_STATUS_LABELS[status]}
     </Badge>
+  )
+}
+
+// Small text under the status. Shows nothing when nobody asked for a refund.
+export function RefundLabel({ status }: { status?: RefundStatus }) {
+  if (!status) return null
+  return (
+    <p className="mt-1 text-xs font-medium text-[#B43B37]">Refund {status}</p>
   )
 }
 

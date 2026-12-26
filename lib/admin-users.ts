@@ -16,7 +16,8 @@ export type AdminUserSummary = {
   name: string
   email: string
   role: AssignableRole
-  sellerStatus: SellerStatus | null
+  sellerStatus: SellerStatus | "suspended" | null
+  isBanned: boolean
   image?: string | null
   createdAt?: string | null
   businessName?: string
@@ -30,6 +31,7 @@ type UserDoc = {
   email?: string
   role?: string
   sellerStatus?: string | null
+  isBanned?: boolean
   profileImage?: string | null
   createdAt?: Date | string
   businessName?: string
@@ -42,6 +44,7 @@ const USER_PROJECTION = {
   email: 1,
   role: 1,
   sellerStatus: 1,
+  isBanned: 1,
   profileImage: 1,
   createdAt: 1,
   businessName: 1,
@@ -64,9 +67,13 @@ function toSummary(doc: UserDoc): AdminUserSummary {
       ? (doc.role as AssignableRole)
       : "user",
     sellerStatus:
-      status === "pending" || status === "approved" || status === "rejected"
+      status === "pending" ||
+      status === "approved" ||
+      status === "rejected" ||
+      status === "suspended"
         ? status
         : null,
+    isBanned: doc.isBanned === true,
     image: doc.profileImage ?? null,
     createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
     businessName: doc.businessName,
@@ -118,35 +125,101 @@ export async function updateSellerStatus(
   const now = new Date()
 
   // Seller accounts, or buyers who applied. Approval turns a buyer into a seller.
-  const updated = await db.collection<UserDoc>("users").findOneAndUpdate(
+  const changes = {
+    sellerStatus,
+    updatedAt: now,
+    // The date is used by the "Seller approvals" chart.
+    ...(sellerStatus === "approved" && { role: "seller", sellerApprovedAt: now }),
+  }
+  const before = await db.collection<UserDoc>("users").findOneAndUpdate(
     {
       _id: new ObjectId(id),
       $or: [{ role: "seller" }, { role: "user", sellerStatus: { $ne: null } }],
     },
+    { $set: changes },
+    { returnDocument: "before", projection: USER_PROJECTION }
+  )
+
+  if (!before) return null
+
+  // Record the decision on the newest application, if the user sent one.
+  await db.collection("sellerApplications").findOneAndUpdate(
+    { userId: before._id },
     {
       $set: {
-        sellerStatus,
-        updatedAt: now,
-        ...(sellerStatus === "approved" && { role: "seller" }),
+        status: sellerStatus,
+        reviewedBy: new ObjectId(adminId),
+        reviewedAt: now,
+      },
+    },
+    { sort: { createdAt: -1 } }
+  )
+
+  // Tell the user once. The dashboard shows it under Notifications.
+  if (sellerStatus !== "pending" && before.sellerStatus !== sellerStatus) {
+    try {
+      await db.collection("notifications").insertOne({
+        userId: before._id,
+        type: "seller_reviewed",
+        title: `Seller application ${sellerStatus}`,
+        message:
+          sellerStatus === "approved"
+            ? "You can now create listings."
+            : "An admin did not approve your seller application.",
+        createdAt: now,
+        read: false,
+      })
+    } catch (error) {
+      // The decision is already saved, so this must not fail the request.
+      console.error("Could not save notification", error)
+    }
+  }
+
+  return toSummary({ ...before, ...changes })
+}
+
+export async function setUserBanned(
+  id: string,
+  isBanned: boolean
+): Promise<AdminUserSummary | null> {
+  if (!ObjectId.isValid(id)) return null
+
+  // An admin can never be banned, so admins cannot lock out themselves or each other.
+  const updated = await db.collection<UserDoc>("users").findOneAndUpdate(
+    { _id: new ObjectId(id), ...(isBanned && { role: { $ne: "admin" } }) },
+    { $set: { isBanned, updatedAt: new Date() } },
+    { returnDocument: "after", projection: USER_PROJECTION }
+  )
+
+  // Delete the login sessions, so a banned user is logged out everywhere.
+  if (updated && isBanned) {
+    await db.collection("session").deleteMany({ userId: updated._id })
+  }
+
+  return updated ? toSummary(updated) : null
+}
+
+// Only an approved seller can be suspended. Unsuspend makes them approved again.
+export async function setSellerSuspended(
+  id: string,
+  isSuspended: boolean
+): Promise<AdminUserSummary | null> {
+  if (!ObjectId.isValid(id)) return null
+
+  const updated = await db.collection<UserDoc>("users").findOneAndUpdate(
+    {
+      _id: new ObjectId(id),
+      role: "seller",
+      sellerStatus: isSuspended ? "approved" : "suspended",
+    },
+    {
+      $set: {
+        sellerStatus: isSuspended ? "suspended" : "approved",
+        updatedAt: new Date(),
       },
     },
     { returnDocument: "after", projection: USER_PROJECTION }
   )
-
-  // Record the decision on the newest application, if the user sent one.
-  if (updated) {
-    await db.collection("sellerApplications").findOneAndUpdate(
-      { userId: updated._id },
-      {
-        $set: {
-          status: sellerStatus,
-          reviewedBy: new ObjectId(adminId),
-          reviewedAt: now,
-        },
-      },
-      { sort: { createdAt: -1 } }
-    )
-  }
 
   return updated ? toSummary(updated) : null
 }

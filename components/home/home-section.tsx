@@ -1,10 +1,7 @@
 import * as React from "react"
 
+import { FadeIn } from "@/components/fade-in"
 import { cn } from "@/lib/utils"
-
-// Fades content in as it scrolls into view. Off when the user prefers less motion.
-export const FADE_IN =
-  "motion-safe:animate-in fade-in slide-in-from-bottom-4 fill-mode-both motion-safe:[animation-timeline:view()] motion-safe:[animation-range:entry_0%_entry_40%]"
 
 // Same spacing, heading and scroll animation for every home page section.
 export function HomeSection({
@@ -22,7 +19,7 @@ export function HomeSection({
 }) {
   return (
     <section className={cn("py-12 sm:py-16", className)}>
-      <div className={cn("mx-auto max-w-7xl px-4 sm:px-6 lg:px-8", FADE_IN)}>
+      <FadeIn className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
@@ -35,7 +32,7 @@ export function HomeSection({
           {action}
         </div>
         {children}
-      </div>
+      </FadeIn>
     </section>
   )
 }

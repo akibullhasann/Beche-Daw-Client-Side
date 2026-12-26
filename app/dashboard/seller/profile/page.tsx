@@ -10,7 +10,9 @@ import {
   ShieldCheck,
   UserRound,
 } from "lucide-react"
+import { toast } from "sonner"
 
+import { BusinessFields } from "@/components/business-fields"
 import { DashboardPageHeader } from "@/components/dashboard-page-header"
 import { FormField } from "@/components/form-field"
 import { ProfilePhotoPicker } from "@/components/profile-photo-picker"
@@ -38,6 +40,8 @@ type Profile = {
   role: string
   sellerStatus: string | null
   profileImage: string | null
+  businessName: string
+  businessDescription: string
 }
 
 function validate(name: string, phone: string): string | null {
@@ -66,12 +70,13 @@ export default function SellerProfilePage() {
   const [name, setName] = React.useState("")
   const [phone, setPhone] = React.useState("")
   const [photo, setPhoto] = React.useState("")
+  const [businessName, setBusinessName] = React.useState("")
+  const [businessDescription, setBusinessDescription] = React.useState("")
   const [loading, setLoading] = React.useState(false)
   const [loaded, setLoaded] = React.useState(false)
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const [saving, setSaving] = React.useState(false)
   const [formError, setFormError] = React.useState<string | null>(null)
-  const [saved, setSaved] = React.useState(false)
 
   React.useEffect(() => {
     if (role !== "seller") return
@@ -94,6 +99,8 @@ export default function SellerProfilePage() {
         setProfile(user)
         setName(user.name)
         setPhone(user.phone ?? "")
+        setBusinessName(user.businessName)
+        setBusinessDescription(user.businessDescription)
         setPhoto(user.profileImage ?? "")
         setLoadError(null)
       })
@@ -126,6 +133,8 @@ export default function SellerProfilePage() {
       setProfile(user)
       setName(user.name)
       setPhone(user.phone ?? "")
+      setBusinessName(user.businessName)
+      setBusinessDescription(user.businessDescription)
       setLoadError(null)
     } catch (error) {
       setLoadError(
@@ -139,7 +148,6 @@ export default function SellerProfilePage() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setSaved(false)
 
     const validationError = validate(name, phone)
     if (validationError) {
@@ -157,6 +165,8 @@ export default function SellerProfilePage() {
           name: name.trim(),
           phone: phone.trim(),
           profileImage: photo,
+          businessName,
+          businessDescription,
         }),
       })
       const payload: { data?: { user?: Profile }; error?: string } =
@@ -168,8 +178,10 @@ export default function SellerProfilePage() {
       setProfile(user)
       setName(user.name)
       setPhone(user.phone ?? "")
+      setBusinessName(user.businessName)
+      setBusinessDescription(user.businessDescription)
       setPhoto(user.profileImage ?? "")
-      setSaved(true)
+      toast.success("Profile updated and saved.")
       await refetch()
     } catch (error) {
       setFormError(
@@ -277,9 +289,10 @@ export default function SellerProfilePage() {
 
           <Card className="mt-6">
             <CardHeader>
-              <CardTitle className="text-lg">Personal details</CardTitle>
+              <CardTitle className="text-lg">Your details</CardTitle>
               <CardDescription>
-                Update your photo, name, and mobile phone number. Email and seller
+                Update your personal and business details. Buyers see your
+                business name and description on your listings. Email and seller
                 status stay protected.
               </CardDescription>
             </CardHeader>
@@ -290,7 +303,6 @@ export default function SellerProfilePage() {
                   value={photo}
                   onChange={(url) => {
                     setPhoto(url)
-                    setSaved(false)
                   }}
                   disabled={saving}
                 />
@@ -302,7 +314,6 @@ export default function SellerProfilePage() {
                   value={name}
                   onChange={(e) => {
                     setName(e.target.value)
-                    setSaved(false)
                   }}
                   placeholder="Your full name"
                   autoComplete="name"
@@ -318,7 +329,6 @@ export default function SellerProfilePage() {
                   value={phone}
                   onChange={(e) => {
                     setPhone(e.target.value)
-                    setSaved(false)
                   }}
                   placeholder="+44 7700 900123"
                   autoComplete="tel"
@@ -326,15 +336,21 @@ export default function SellerProfilePage() {
                   disabled={saving}
                 />
 
+                <BusinessFields
+                  name={businessName}
+                  description={businessDescription}
+                  onNameChange={(value) => {
+                    setBusinessName(value)
+                  }}
+                  onDescriptionChange={(value) => {
+                    setBusinessDescription(value)
+                  }}
+                  disabled={saving}
+                />
+
                 {formError ? (
                   <StatusNotice tone="error" role="alert">
                     {formError}
-                  </StatusNotice>
-                ) : null}
-
-                {saved ? (
-                  <StatusNotice tone="success" role="status">
-                    Profile updated and saved.
                   </StatusNotice>
                 ) : null}
 
@@ -346,9 +362,10 @@ export default function SellerProfilePage() {
                     onClick={() => {
                       setName(profile?.name ?? "")
                       setPhone(profile?.phone ?? "")
+                      setBusinessName(profile?.businessName ?? "")
+                      setBusinessDescription(profile?.businessDescription ?? "")
                       setPhoto(profile?.profileImage ?? "")
                       setFormError(null)
-                      setSaved(false)
                     }}
                   >
                     Reset

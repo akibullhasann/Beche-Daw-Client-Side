@@ -1,12 +1,12 @@
 "use client"
 
 import * as React from "react"
+import { toast } from "sonner"
 
-import { FormField } from "@/components/form-field"
+import { BusinessFields } from "@/components/business-fields"
 import { ProfilePhotoPicker } from "@/components/profile-photo-picker"
 import { StatusNotice } from "@/components/status-notice"
 import { Button } from "@/components/ui/button"
-import { Textarea } from "@/components/ui/textarea"
 
 export function SellerApplicationForm({
   onSaved,
@@ -38,6 +38,7 @@ export function SellerApplicationForm({
       if (!response.ok) {
         throw new Error(payload.error ?? "Could not submit your application.")
       }
+      toast.success("Application sent.")
       await onSaved()
     } catch (error) {
       setError(
@@ -52,31 +53,13 @@ export function SellerApplicationForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <FormField
-        label="Business name"
-        name="businessName"
+      <BusinessFields
+        name={businessName}
+        description={businessDescription}
+        onNameChange={setBusinessName}
+        onDescriptionChange={setBusinessDescription}
         required
-        maxLength={100}
-        value={businessName}
-        onChange={(event) => setBusinessName(event.target.value)}
       />
-      <div className="space-y-2">
-        <label
-          htmlFor="businessDescription"
-          className="text-sm font-medium text-foreground"
-        >
-          Business description
-          <span className="ml-1 text-destructive">*</span>
-        </label>
-        <Textarea
-          id="businessDescription"
-          required
-          maxLength={1000}
-          placeholder="What do you plan to sell?"
-          value={businessDescription}
-          onChange={(event) => setBusinessDescription(event.target.value)}
-        />
-      </div>
       <ProfilePhotoPicker
         label="NID or document photo (optional)"
         name={businessName}

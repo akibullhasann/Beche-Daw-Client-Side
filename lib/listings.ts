@@ -12,6 +12,9 @@ export type Listing = {
   isFeatured: boolean
 }
 
+// One of the signed-in seller's own listings, in any status.
+export type SellerListing = Listing & { status: string }
+
 export type ListingDetails = Listing & {
   sellerId: string
   views: number
@@ -21,7 +24,10 @@ export type ListingDetails = Listing & {
     name: string
     profileImage?: string | null
     sellerStatus?: string | null
+    businessName?: string
+    businessDescription?: string
   } | null
+  sellerRating: { average: number; count: number } | null
 }
 
 // The API only sends approved listings here. Returns null if the API is not reachable.

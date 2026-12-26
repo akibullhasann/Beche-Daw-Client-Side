@@ -25,10 +25,21 @@ const LINK_GROUPS = [
 ]
 
 // Sample contact details and social links. Change them to the real ones.
-const CONTACTS = [
-  { icon: Mail, text: "hello@bechedaw.com", href: "mailto:hello@bechedaw.com" },
-  { icon: Phone, text: "+44 20 7946 0123", href: "tel:+442079460123" },
-  { icon: MapPin, text: "London, United Kingdom" },
+// The Contact page uses CONTACTS too.
+export const CONTACTS = [
+  {
+    icon: Mail,
+    title: "Email",
+    text: "hello@bechedaw.com",
+    href: "mailto:hello@bechedaw.com",
+  },
+  {
+    icon: Phone,
+    title: "Phone",
+    text: "+44 20 7946 0123",
+    href: "tel:+442079460123",
+  },
+  { icon: MapPin, title: "Location", text: "London, United Kingdom" },
 ]
 
 // Lucide has no brand icons, so these are the logo shapes from Simple Icons.

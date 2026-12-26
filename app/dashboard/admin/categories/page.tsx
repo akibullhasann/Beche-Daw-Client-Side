@@ -2,11 +2,13 @@
 
 import * as React from "react"
 import { Pencil, Plus, Trash2 } from "lucide-react"
+import { toast } from "sonner"
 
 import { AdminOnly } from "@/components/admin-only"
 import { CategoryForm } from "@/components/categories/category-form"
 import { DashboardPageHeader } from "@/components/dashboard-page-header"
-import { StatusNotice, type NoticeTone } from "@/components/status-notice"
+import { Pagination } from "@/components/pagination"
+import { StatusNotice } from "@/components/status-notice"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -19,6 +21,7 @@ import {
 } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
 import { UserAvatar } from "@/components/user-avatar"
+import { usePagination } from "@/hooks/use-pagination"
 import { requestCategories, type AdminCategory } from "@/lib/admin-categories"
 
 export default function AdminCategoriesPage() {
@@ -34,14 +37,11 @@ function CategoriesView() {
     null
   )
   const [loadFailed, setLoadFailed] = React.useState(false)
-  const [notice, setNotice] = React.useState<{
-    tone: NoticeTone
-    text: string
-  } | null>(null)
   const [formOpen, setFormOpen] = React.useState(false)
   const [editing, setEditing] = React.useState<AdminCategory | null>(null)
   const [confirmId, setConfirmId] = React.useState<string | null>(null)
   const [savingId, setSavingId] = React.useState<string | null>(null)
+  const paginate = usePagination()
 
   const load = React.useCallback(
     () =>
@@ -58,9 +58,10 @@ function CategoriesView() {
     void load()
   }, [load])
 
+  const { pageItems, paging } = paginate(categories ?? [])
+
   function openForm(category: AdminCategory | null) {
     setEditing(category)
-    setNotice(null)
     setFormOpen(true)
   }
 
@@ -71,16 +72,14 @@ function CategoriesView() {
     message: string
   ) {
     setSavingId(category._id)
-    setNotice(null)
     try {
       await action()
       await load()
-      setNotice({ tone: "success", text: `${category.name}: ${message}` })
+      toast.success(`${category.name}: ${message}`)
     } catch (error) {
-      setNotice({
-        tone: "error",
-        text: error instanceof Error ? error.message : "Something went wrong.",
-      })
+      toast.error(
+        error instanceof Error ? error.message : "Something went wrong."
+      )
     } finally {
       setSavingId(null)
       setConfirmId(null)
@@ -99,16 +98,6 @@ function CategoriesView() {
           </Button>
         }
       />
-
-      {notice && (
-        <StatusNotice
-          tone={notice.tone}
-          role={notice.tone === "error" ? "alert" : "status"}
-          className="mt-4"
-        >
-          {notice.text}
-        </StatusNotice>
-      )}
 
       {loadFailed && (
         <StatusNotice tone="error" role="alert" className="mt-4">
@@ -145,7 +134,7 @@ function CategoriesView() {
                     </tr>
                   </thead>
                   <tbody>
-                    {categories.map((category) => {
+                    {pageItems.map((category) => {
                       const saving = savingId === category._id
                       return (
                         <tr
@@ -268,6 +257,7 @@ function CategoriesView() {
                 </table>
               </div>
             )}
+            <Pagination {...paging} />
           </CardContent>
         </Card>
       )}
@@ -286,7 +276,7 @@ function CategoriesView() {
             category={editing}
             onSaved={(name) => {
               setFormOpen(false)
-              setNotice({ tone: "success", text: `${name}: saved.` })
+              toast.success(`${name}: saved.`)
               void load()
             }}
           />

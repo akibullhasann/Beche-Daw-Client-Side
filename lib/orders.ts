@@ -8,6 +8,8 @@ export type OrderStatus =
 
 export type PaymentStatus = "pending" | "paid" | "failed" | "refunded"
 
+export type RefundStatus = "requested" | "declined"
+
 export type ApiOrder = {
   _id: string
   listingTitle?: string
@@ -19,6 +21,20 @@ export type ApiOrder = {
   createdAt?: string
   deliveredAt?: string
   reviewed?: boolean
+  refundStatus?: RefundStatus
+}
+
+// The order details page gets some more fields.
+export type ApiOrderDetails = ApiOrder & {
+  shippedAt?: string
+  updatedAt?: string
+  shippingAddress?: Record<
+    "fullName" | "line1" | "line2" | "city" | "postalCode" | "country",
+    string
+  >
+  listing: { images?: string[]; description: string; condition: string } | null
+  seller: { profileImage?: string; businessName?: string } | null
+  payment: { transactionId: string; method: string } | null
 }
 
 export type OrderView = {
@@ -34,6 +50,7 @@ export type OrderView = {
   deliveredAt: string | null
   placedOrder: number
   reviewed: boolean
+  refundStatus?: RefundStatus
 }
 
 export const ORDER_STATUSES: OrderStatus[] = [
@@ -67,7 +84,7 @@ export function formatOrderDate(value?: string) {
   })
 }
 
-// Buyer confirms delivery. Shared by My Orders and My Purchases.
+// Buyer or seller marks a shipped order as delivered.
 export async function confirmDelivery(orderId: string): Promise<ApiOrder> {
   const response = await fetch(
     `/api/orders/${encodeURIComponent(orderId)}/deliver`,
@@ -81,6 +98,22 @@ export async function confirmDelivery(orderId: string): Promise<ApiOrder> {
     )
   }
   return payload.data.order
+}
+
+// Buyer asks for a refund. An admin decides.
+export async function requestRefund(orderId: string, reason: string) {
+  const response = await fetch(
+    `/api/orders/${encodeURIComponent(orderId)}/refund`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason }),
+    }
+  )
+  const payload: { error?: string } = await response.json()
+  if (!response.ok) {
+    throw new Error(payload.error ?? "Could not send your refund request.")
+  }
 }
 
 // Maps an order document from Express/MongoDB into the shape used by order pages.
@@ -103,5 +136,6 @@ export function toOrderView(item: ApiOrder): OrderView {
     deliveredAt: item.deliveredAt ? formatOrderDate(item.deliveredAt) : null,
     placedOrder: Date.parse(item.createdAt ?? "") || 0,
     reviewed: item.reviewed ?? false,
+    refundStatus: item.refundStatus,
   }
 }

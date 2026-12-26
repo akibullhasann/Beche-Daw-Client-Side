@@ -1,6 +1,6 @@
 import Link from "next/link"
 
-import { FADE_IN } from "@/components/home/home-section"
+import { FadeIn } from "@/components/fade-in"
 import { StartSellingLink } from "@/components/home/start-selling-link"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -10,7 +10,7 @@ const BUTTON = "h-11 gap-2 px-6 font-semibold"
 export function CtaSection() {
   return (
     <section className="py-12 sm:py-16">
-      <div className={cn("mx-auto max-w-7xl px-4 sm:px-6 lg:px-8", FADE_IN)}>
+      <FadeIn className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col items-center gap-6 rounded-2xl bg-primary px-6 py-12 text-center text-primary-foreground sm:py-16">
           <div>
             <h2 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
@@ -36,7 +36,7 @@ export function CtaSection() {
             </Link>
           </div>
         </div>
-      </div>
+      </FadeIn>
     </section>
   )
 }

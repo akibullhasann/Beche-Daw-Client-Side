@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { RefreshCw, Search } from "lucide-react"
+import { toast } from "sonner"
 
 import { AdminOnly } from "@/components/admin-only"
 import { DashboardPageHeader } from "@/components/dashboard-page-header"
@@ -9,7 +10,9 @@ import {
   OrderStatusBadge,
   ORDER_STATUS_FILTERS,
   PaymentStatusLabel,
+  RefundLabel,
 } from "@/components/orders/order-status"
+import { Pagination } from "@/components/pagination"
 import { StatusNotice, type NoticeTone } from "@/components/status-notice"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
@@ -23,6 +26,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
+import { usePagination } from "@/hooks/use-pagination"
 import {
   formatOrderDate,
   formatPrice,
@@ -39,12 +43,14 @@ type ApiAdminOrder = ApiOrder & {
   buyerName?: string
   buyerLocation?: string
   shippedAt?: string
+  refundReason?: string
 }
 
 type AdminOrder = OrderView & {
   buyerName: string
   buyerLocation: string
   shippedAt: string
+  refundReason: string
 }
 
 // Reuses the shared order mapping and adds the buyer, which only admins see here.
@@ -54,8 +60,11 @@ function toAdminOrder(item: ApiAdminOrder): AdminOrder {
     buyerName: item.buyerName || "Buyer",
     buyerLocation: item.buyerLocation || "Location not provided",
     shippedAt: formatOrderDate(item.shippedAt),
+    refundReason: item.refundReason || "—",
   }
 }
+
+type PaymentFilter = "all" | "refund_requested" | PaymentStatus
 
 const FIELD_CLASS =
   "h-9 rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none focus:border-ring focus:ring-3 focus:ring-ring/15"
@@ -78,9 +87,10 @@ function AdminOrdersView() {
   const [reloadKey, setReloadKey] = React.useState(0)
   const [search, setSearch] = React.useState("")
   const [status, setStatus] = React.useState<"all" | OrderStatus>("all")
-  const [payment, setPayment] = React.useState<"all" | PaymentStatus>("all")
+  const [payment, setPayment] = React.useState<PaymentFilter>("all")
   const [from, setFrom] = React.useState("")
   const [to, setTo] = React.useState("")
+  const paginate = usePagination(`${search}|${status}|${payment}|${from}|${to}`)
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
   const [confirming, setConfirming] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
@@ -129,35 +139,37 @@ function AdminOrdersView() {
     setConfirming(false)
   }
 
-  // Only changes the saved status; no money is sent back.
-  async function refundOrder(order: AdminOrder) {
+  // "refunded" sends the money back through Stripe. "refund_declined" says no to the buyer.
+  async function updateOrder(
+    order: AdminOrder,
+    status: "refunded" | "refund_declined"
+  ) {
     setSaving(true)
     setNotice(null)
     try {
       const response = await fetch(`/api/admin/orders/${order.id}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "refunded" }),
+        body: JSON.stringify({ status }),
       })
       const payload: { data?: ApiAdminOrder; error?: string } =
         await response.json()
       if (!response.ok || !payload.data) {
-        throw new Error(payload.error ?? "Could not refund the order.")
+        throw new Error(payload.error ?? "Could not update the order.")
       }
       const updated = toAdminOrder(payload.data)
       setOrders((prev) =>
         prev.map((item) => (item.id === updated.id ? updated : item))
       )
-      setNotice({
-        tone: "success",
-        text: `${order.orderNumber}: marked as refunded.`,
-      })
+      toast.success(
+        status === "refunded"
+          ? `${order.orderNumber}: refunded through Stripe.`
+          : `${order.orderNumber}: refund request declined.`
+      )
     } catch (error) {
-      setNotice({
-        tone: "error",
-        text:
-          error instanceof Error ? error.message : "Could not refund the order.",
-      })
+      toast.error(
+        error instanceof Error ? error.message : "Could not update the order."
+      )
     } finally {
       setSaving(false)
       selectOrder(null)
@@ -172,7 +184,10 @@ function AdminOrdersView() {
   // Everything except the status filter, so the status buttons can show counts.
   const matching = orders.filter(
     (order) =>
-      (payment === "all" || order.paymentStatus === payment) &&
+      (payment === "all" ||
+        order.paymentStatus === payment ||
+        (payment === "refund_requested" &&
+          order.refundStatus === "requested")) &&
       order.placedOrder >= fromTime &&
       order.placedOrder <= toTime &&
       [
@@ -187,12 +202,16 @@ function AdminOrdersView() {
     (order) => status === "all" || order.orderStatus === status
   )
   const selected = orders.find((order) => order.id === selectedId)
+  const requestCount = orders.filter(
+    (order) => order.refundStatus === "requested"
+  ).length
+  const { pageItems, paging } = paginate(visible)
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <DashboardPageHeader
         title="Manage Orders"
-        description="View every order and mark paid orders as refunded."
+        description="View every order and handle refund requests."
         action={
           <Button
             variant="outline"
@@ -219,6 +238,19 @@ function AdminOrdersView() {
         </StatusNotice>
       )}
 
+      {requestCount > 0 && (
+        <StatusNotice tone="warning" className="mt-4">
+          Orders waiting for a refund decision: {requestCount}.{" "}
+          <button
+            type="button"
+            className="font-medium underline"
+            onClick={() => setPayment("refund_requested")}
+          >
+            Show them
+          </button>
+        </StatusNotice>
+      )}
+
       <Card className="mt-6">
         <CardHeader className="gap-4">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -238,12 +270,11 @@ function AdminOrdersView() {
             <select
               aria-label="Filter by payment status"
               value={payment}
-              onChange={(e) =>
-                setPayment(e.target.value as "all" | PaymentStatus)
-              }
+              onChange={(e) => setPayment(e.target.value as PaymentFilter)}
               className={cn(FIELD_CLASS, "capitalize")}
             >
               <option value="all">All payments</option>
+              <option value="refund_requested">Refund requested</option>
               {PAYMENT_STATUSES.map((value) => (
                 <option key={value} value={value}>
                   {value}
@@ -340,7 +371,7 @@ function AdminOrdersView() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.map((order) => (
+                  {pageItems.map((order) => (
                     <tr
                       key={order.id}
                       className="border-b border-border last:border-0"
@@ -364,6 +395,7 @@ function AdminOrdersView() {
                       </td>
                       <td className="px-4 py-3">
                         <OrderStatusBadge status={order.orderStatus} />
+                        <RefundLabel status={order.refundStatus} />
                       </td>
                       <td className="py-3 pl-4 text-right">
                         <Button
@@ -380,6 +412,7 @@ function AdminOrdersView() {
               </table>
             </div>
           )}
+          <Pagination {...paging} />
         </CardContent>
       </Card>
 
@@ -418,8 +451,14 @@ function AdminOrdersView() {
                   },
                   {
                     label: "Status",
-                    value: <OrderStatusBadge status={selected.orderStatus} />,
+                    value: (
+                      <>
+                        <OrderStatusBadge status={selected.orderStatus} />
+                        <RefundLabel status={selected.refundStatus} />
+                      </>
+                    ),
                   },
+                  { label: "Refund reason", value: selected.refundReason },
                   { label: "Placed", value: selected.placedAt },
                   { label: "Shipped", value: selected.shippedAt },
                   { label: "Delivered", value: selected.deliveredAt ?? "—" },
@@ -439,15 +478,15 @@ function AdminOrdersView() {
                   {confirming ? (
                     <>
                       <p>
-                        Mark this order as refunded? This changes the status
-                        only. It does not send money back.
+                        Send {formatPrice(selected.amount)} back to the buyer
+                        through Stripe? You cannot undo this.
                       </p>
                       <Button
                         variant="destructive"
                         disabled={saving}
-                        onClick={() => void refundOrder(selected)}
+                        onClick={() => void updateOrder(selected, "refunded")}
                       >
-                        Yes, mark refunded
+                        {saving ? "Refunding…" : "Yes, refund"}
                       </Button>
                       <Button
                         variant="ghost"
@@ -458,12 +497,26 @@ function AdminOrdersView() {
                       </Button>
                     </>
                   ) : (
-                    <Button
-                      variant="outline"
-                      onClick={() => setConfirming(true)}
-                    >
-                      Refund
-                    </Button>
+                    <>
+                      <Button
+                        variant="outline"
+                        disabled={saving}
+                        onClick={() => setConfirming(true)}
+                      >
+                        Refund
+                      </Button>
+                      {selected.refundStatus === "requested" && (
+                        <Button
+                          variant="ghost"
+                          disabled={saving}
+                          onClick={() =>
+                            void updateOrder(selected, "refund_declined")
+                          }
+                        >
+                          Decline request
+                        </Button>
+                      )}
+                    </>
                   )}
                 </SheetFooter>
               )}

@@ -10,7 +10,7 @@ import {
 import { CategoriesSection } from "@/components/home/categories-section"
 import { CtaSection } from "@/components/home/cta-section"
 import { FeaturedListings } from "@/components/home/featured-listings"
-import { Footer } from "@/components/footer"
+import { FadeIn } from "@/components/fade-in"
 import { HowItWorks } from "@/components/home/how-it-works"
 import { StartSellingLink } from "@/components/home/start-selling-link"
 import { Testimonials } from "@/components/home/testimonials"
@@ -30,7 +30,7 @@ export default function Page() {
         />
 
         <div className="mx-auto grid max-w-7xl gap-12 px-4 py-14 sm:px-6 sm:py-18 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-10 lg:px-8 lg:py-24">
-          <div className="max-w-2xl motion-safe:animate-in fade-in slide-in-from-bottom-4 duration-300">
+          <FadeIn className="max-w-2xl">
             <p className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-brand-soft px-3 py-1 text-xs font-semibold tracking-wide text-primary">
               <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
               A trusted local marketplace
@@ -86,7 +86,7 @@ export default function Page() {
                 </span>
               </li>
             </ul>
-          </div>
+          </FadeIn>
 
           <div className="relative mx-auto w-full max-w-[36rem] lg:max-w-none">
             <div aria-hidden="true" className="absolute -top-4 -left-4 hidden h-24 w-24 rounded-3xl border border-primary/15 bg-brand-soft/70 sm:block" />
@@ -139,7 +139,6 @@ export default function Page() {
       <WhyChoose />
       <Testimonials />
       <CtaSection />
-      <Footer />
     </main>
   )
 }

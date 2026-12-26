@@ -1,4 +1,4 @@
-import { BadgeCheck, Lock, ShieldCheck, Star } from "lucide-react"
+import { BadgeCheck, Lock, ShieldCheck, Sparkles, Star } from "lucide-react"
 
 import { HomeSection } from "@/components/home/home-section"
 import { InfoCard } from "@/components/home/info-card"
@@ -24,6 +24,11 @@ const REASONS = [
     title: "Real reviews",
     text: "Only buyers who received their order can review it.",
   },
+  {
+    icon: Sparkles,
+    title: "AI Shopping Assistant",
+    text: "Log in and ask our assistant to help you find an item.",
+  },
 ]
 
 export function WhyChoose() {
@@ -33,7 +38,7 @@ export function WhyChoose() {
       description="Buying pre-owned should feel safe and simple."
       className="bg-muted/50"
     >
-      <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-5">
         {REASONS.map((reason) => (
           <InfoCard key={reason.title} {...reason} />
         ))}

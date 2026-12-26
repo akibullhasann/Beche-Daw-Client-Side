@@ -1,7 +1,8 @@
 import { betterAuth } from "better-auth"
 import { mongodbAdapter } from "better-auth/adapters/mongodb"
-import { APIError } from "better-auth/api"
+import { APIError, createAuthMiddleware } from "better-auth/api"
 import { jwt } from "better-auth/plugins"
+import { ObjectId } from "mongodb"
 
 import "./env"
 import { db, mongoClient } from "./mongo"
@@ -51,7 +52,42 @@ export const auth = betterAuth({
     minPasswordLength: 6,
     maxPasswordLength: 128,
   },
+  hooks: {
+    // Same password rule as the register page. Login is not checked, so
+    // existing accounts can still log in.
+    before: createAuthMiddleware(async (ctx) => {
+      const setsPassword = [
+        "/sign-up/email",
+        "/change-password",
+        "/reset-password",
+      ].includes(ctx.path)
+      if (!setsPassword) return
+
+      const password = ctx.body?.newPassword ?? ctx.body?.password
+      if (!/[A-Z]/.test(password) || !/[a-z]/.test(password)) {
+        throw new APIError("BAD_REQUEST", {
+          message: "Use at least 1 uppercase and 1 lowercase letter.",
+        })
+      }
+    }),
+  },
   databaseHooks: {
+    session: {
+      create: {
+        // Every login makes a session, so a banned user cannot log in.
+        before: async (session) => {
+          const bannedUser = await db
+            .collection("users")
+            .findOne({ _id: new ObjectId(session.userId), isBanned: true })
+          if (bannedUser) {
+            throw new APIError("FORBIDDEN", {
+              code: "BANNED_USER",
+              message: "Your account is banned. Please contact support.",
+            })
+          }
+        },
+      },
+    },
     user: {
       create: {
         before: async (user) => {

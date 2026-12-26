@@ -2,9 +2,11 @@
 
 import * as React from "react"
 import { RefreshCw, Search } from "lucide-react"
+import { toast } from "sonner"
 
 import { AdminOnly } from "@/components/admin-only"
 import { DashboardPageHeader } from "@/components/dashboard-page-header"
+import { Pagination } from "@/components/pagination"
 import { StarRating } from "@/components/star-rating"
 import { StatusNotice, type NoticeTone } from "@/components/status-notice"
 import { Badge } from "@/components/ui/badge"
@@ -12,6 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
+import { usePagination } from "@/hooks/use-pagination"
 import { formatOrderDate } from "@/lib/orders"
 import { cn } from "@/lib/utils"
 
@@ -84,6 +87,7 @@ function AdminReviewsView() {
   const [reloadKey, setReloadKey] = React.useState(0)
   const [search, setSearch] = React.useState("")
   const [rating, setRating] = React.useState("all")
+  const paginate = usePagination(`${search}|${rating}`)
   const [confirmId, setConfirmId] = React.useState<string | null>(null)
   const [saving, setSaving] = React.useState(false)
 
@@ -129,18 +133,11 @@ function AdminReviewsView() {
           item._id === review._id ? { ...item, isRemoved: true } : item
         )
       )
-      setNotice({
-        tone: "success",
-        text: `Review by ${review.buyerName} removed.`,
-      })
+      toast.success(`Review by ${review.buyerName} removed.`)
     } catch (error) {
-      setNotice({
-        tone: "error",
-        text:
-          error instanceof Error
-            ? error.message
-            : "Could not remove the review.",
-      })
+      toast.error(
+        error instanceof Error ? error.message : "Could not remove the review."
+      )
     } finally {
       setSaving(false)
       setConfirmId(null)
@@ -159,6 +156,7 @@ function AdminReviewsView() {
         review.sellerName,
       ].some((text) => text.toLowerCase().includes(query))
   )
+  const { pageItems, paging } = paginate(visible)
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -248,7 +246,7 @@ function AdminReviewsView() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.map((review) => (
+                  {pageItems.map((review) => (
                     <tr
                       key={review._id}
                       className="border-b border-border last:border-0"
@@ -310,6 +308,7 @@ function AdminReviewsView() {
               </table>
             </div>
           )}
+          <Pagination {...paging} />
         </CardContent>
       </Card>
     </main>

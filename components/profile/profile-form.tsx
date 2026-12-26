@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { toast } from "sonner"
 
 import { FormField } from "@/components/form-field"
 import { ProfilePhotoPicker } from "@/components/profile-photo-picker"
@@ -39,7 +40,6 @@ export function ProfileForm() {
   const [error, setError] = React.useState<string | null>(null)
   const [uploading, setUploading] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
-  const [saved, setSaved] = React.useState(false)
 
   const load = React.useCallback(
     () =>
@@ -58,14 +58,12 @@ export function ProfileForm() {
 
   function change(fields: Partial<Profile>) {
     setProfile((current) => current && { ...current, ...fields })
-    setSaved(false)
   }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
     if (!profile) return
     setSaving(true)
-    setSaved(false)
     setError(null)
     try {
       const user = await requestProfile({
@@ -79,7 +77,7 @@ export function ProfileForm() {
         }),
       })
       setProfile(user)
-      setSaved(true)
+      toast.success("Profile saved.")
       // Updates the name and photo shown in the navbar.
       await refetch()
     } catch (error) {
@@ -159,11 +157,6 @@ export function ProfileForm() {
           {error && (
             <StatusNotice tone="error" role="alert">
               {error}
-            </StatusNotice>
-          )}
-          {saved && (
-            <StatusNotice tone="success" role="status">
-              Profile saved.
             </StatusNotice>
           )}
           <Button type="submit" disabled={saving || uploading}>
