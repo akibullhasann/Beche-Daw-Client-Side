@@ -1,11 +1,9 @@
-import Image from "next/image"
-import Link from "next/link"
-
+import type { Category } from "@/components/home/categories-section"
+import { ListingCard } from "@/components/listings/listing-card"
 import { StatusNotice } from "@/components/status-notice"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import { categoryLabel } from "@/lib/categories"
 import { loadListings } from "@/lib/listings"
-import { formatPrice } from "@/lib/orders"
+import { loadPublic } from "@/lib/load-public"
 
 export default async function ListingsPage({
   searchParams,
@@ -14,7 +12,10 @@ export default async function ListingsPage({
 }) {
   // The navbar search box opens this page with ?search=...
   const search = String((await searchParams).search ?? "")
-  const allListings = await loadListings()
+  const [allListings, categories] = await Promise.all([
+    loadListings(),
+    loadPublic<Category[]>("/categories"),
+  ])
   const listings = allListings?.filter((listing) =>
     listing.title.toLowerCase().includes(search.toLowerCase())
   )
@@ -39,38 +40,14 @@ export default async function ListingsPage({
 
       <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {listings?.map((listing) => (
-          <Card key={listing._id} className="overflow-hidden pt-0">
-            <div className="relative aspect-[4/3] bg-muted">
-              {listing.images?.[0] && (
-                <Image
-                  src={listing.images[0]}
-                  alt={listing.title}
-                  fill
-                  unoptimized
-                  className="object-cover"
-                />
-              )}
-            </div>
-            <CardContent className="space-y-3">
-              <h2 className="line-clamp-2 font-semibold text-foreground">
-                {listing.title}
-              </h2>
-              <p className="text-lg font-semibold text-foreground">
-                {formatPrice(listing.price)}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                <span className="capitalize">{listing.condition}</span> ·{" "}
-                {listing.location}
-              </p>
-              <Button
-                className="w-full"
-                render={<Link href={`/checkout/${listing._id}`} />}
-                nativeButton={false}
-              >
-                Buy Now
-              </Button>
-            </CardContent>
-          </Card>
+          <ListingCard
+            key={listing._id}
+            listing={listing}
+            category={
+              categories?.find((item) => item._id === listing.categoryId)
+                ?.name ?? categoryLabel(listing.categoryId)
+            }
+          />
         ))}
       </div>
     </main>

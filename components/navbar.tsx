@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react"
 
+import { CartLink } from "@/components/cart/cart-link"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { UserAvatar } from "@/components/user-avatar"
@@ -195,9 +196,11 @@ export function Navbar() {
           )}
         </div>
 
+        <CartLink onClick={closeMenus} />
+
         <button
           type="button"
-          className="ml-auto inline-flex size-9 items-center justify-center rounded-lg border border-border text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+          className="inline-flex size-9 items-center justify-center rounded-lg border border-border text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
           aria-label={mobileOpen ? "Close menu" : "Open menu"}
           aria-expanded={mobileOpen}
           aria-controls="mobile-nav"

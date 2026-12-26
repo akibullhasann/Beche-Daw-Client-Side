@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 
 import { forwardToExpress } from "@/lib/forward-to-express"
 
-// The Checkout form sends the listing id here. Express saves the order and
+// The Checkout form sends the listing ids here. Express saves the orders and
 // creates the Stripe page, then we send the buyer to it.
 export async function POST(request: Request) {
   try {
@@ -10,13 +10,16 @@ export async function POST(request: Request) {
     const response = await forwardToExpress("/payments/checkout", {
       method: "POST",
       body: JSON.stringify({
-        listingId: formData.get("listingId"),
+        listingIds: formData.getAll("listingId"),
         // Names this checkout in Stripe, to measure how many buyers finish paying
         integrationIdentifier: "bechedaw_web",
       }),
     })
     if (response.status === 401) {
       return NextResponse.redirect(new URL("/login", request.url), 303)
+    }
+    if (!response.ok && formData.has("fromCart")) {
+      return NextResponse.redirect(new URL("/cart?failed=1", request.url), 303)
     }
     if (!response.ok) return response
 

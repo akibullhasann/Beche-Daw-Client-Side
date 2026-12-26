@@ -2,6 +2,7 @@ import Image from "next/image"
 import Link from "next/link"
 import { MapPin } from "lucide-react"
 
+import { AddToCartButton } from "@/components/cart/add-to-cart-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -49,13 +50,16 @@ export function ListingCard({
         <p className="mt-auto text-lg font-bold text-foreground">
           {formatPrice(listing.price)}
         </p>
-        <Button
-          className="w-full"
-          render={<Link href={`/listings/${listing._id}`} />}
-          nativeButton={false}
-        >
-          View Details
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            className="flex-1"
+            render={<Link href={`/listings/${listing._id}`} />}
+            nativeButton={false}
+          >
+            View Details
+          </Button>
+          <AddToCartButton listingId={listing._id} className="flex-1" />
+        </div>
       </CardContent>
     </Card>
   )

@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from "lucide-react"
 
+import { AddToCartButton } from "@/components/cart/add-to-cart-button"
 import { ListingGallery } from "@/components/listings/listing-gallery"
 import { StatusNotice } from "@/components/status-notice"
 import { Badge } from "@/components/ui/badge"
@@ -71,14 +72,20 @@ export default async function ListingDetailsPage({
     ["Listing ID", listing._id],
   ]
 
-  const buyButton = (
-    <Button
-      className="h-12 w-full rounded-xl text-base font-semibold"
-      render={<Link href={`/checkout/${listing._id}`} />}
-      nativeButton={false}
-    >
-      Buy Now
-    </Button>
+  const buyButtons = (
+    <div className="grid grid-cols-2 gap-3">
+      <AddToCartButton
+        listingId={listing._id}
+        className="h-12 w-full rounded-xl text-base font-semibold"
+      />
+      <Button
+        className="h-12 w-full rounded-xl text-base font-semibold"
+        render={<Link href={`/checkout/${listing._id}`} />}
+        nativeButton={false}
+      >
+        Buy Now
+      </Button>
+    </div>
   )
 
   return (
@@ -148,7 +155,7 @@ export default async function ListingDetailsPage({
             {isOwnListing ? (
               <StatusNotice>This is your own listing.</StatusNotice>
             ) : (
-              <div className="hidden lg:block">{buyButton}</div>
+              <div className="hidden lg:block">{buyButtons}</div>
             )}
           </div>
         </div>
@@ -197,10 +204,10 @@ export default async function ListingDetailsPage({
         </div>
       </div>
 
-      {/* On phones the button stays at the bottom. The right space is for the chat button. */}
+      {/* On phones the buttons stay at the bottom. The right space is for the chat button. */}
       {!isOwnListing && (
         <div className="sticky bottom-0 z-30 border-t bg-background py-3 pr-20 pl-4 lg:hidden">
-          {buyButton}
+          {buyButtons}
         </div>
       )}
     </main>
